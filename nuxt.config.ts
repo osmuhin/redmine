@@ -9,14 +9,14 @@ export default defineNuxtConfig({
 		]
 	},
 	css: [
-		'~/assets/css/tailwind.css',
+		'~/assets/css/main.css',
 		'~/assets/css/ui.scss'
 	],
 	devServer: {
 		host: '0.0.0.0'
 	},
 	app: {
-		rootId: 'app',
-		buildAssetsDir: process.env.NODE_ENV === 'production' ? '/assets/' : void 0
+		rootId: 'app'
 	},
+	modules: ['@nuxt/icon']
 })

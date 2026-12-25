@@ -10,10 +10,11 @@
 		"postinstall": "nuxt prepare"
 	},
 	"dependencies": {
+		"@nuxt/icon": "^2.6.5",
 		"@tailwindcss/vite": "^4.3.5",
 		"nuxt": "^4.7.1",
 		"tailwindcss": "^4.3.5",
-		"vite": "^8.4.5",
+		"vite": "^8.4.6",
 		"vue": "^3.5.48",
 		"vue-router": "^5.7.6"
 	},
