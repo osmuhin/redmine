@@ -1,0 +1,8 @@
+@layer components {
+	.ui-error {
+		font: var(--control-caption);
+		color: var(--accent-danger);
+		padding-top: 6px;
+		overflow-wrap: anywhere;
+	}
+}

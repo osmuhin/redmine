@@ -4,19 +4,15 @@ import tailwindcss from '@tailwindcss/vite'
 export default defineNuxtConfig({
 	compatibilityDate: '2025-07-15',
 	vite: {
-		plugins: [
-			tailwindcss()
-		]
+		plugins: [tailwindcss()]
 	},
-	css: [
-		'~/assets/css/main.css',
-		'~/assets/css/ui.scss'
-	],
+	css: ['~/assets/css/main.css'],
 	devServer: {
 		host: '0.0.0.0'
 	},
 	app: {
 		rootId: 'app'
 	},
+	icon: { provider: 'server', fallbackToApi: false, serverBundle: { collections: ['heroicons'] } },
 	modules: ['@nuxt/icon']
 })

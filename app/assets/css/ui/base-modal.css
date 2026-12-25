@@ -1,0 +1,55 @@
+@layer components {
+	.ui-dialog {
+		position: fixed;
+		margin: auto;
+		max-height: calc(100dvh - 32px);
+		width: min(var(--dialog-width, 488px), 100% - 32px);
+		background: var(--surface-raised);
+		color: var(--text-body);
+		border: 1px solid var(--line);
+		border-radius: var(--radius-dialog);
+		box-shadow: 0 32px 80px #0009;
+		overscroll-behavior: contain;
+	}
+
+	.ui-dialog::backdrop {
+		background: #060606ad;
+		backdrop-filter: blur(5px);
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		.ui-dialog[open] {
+			transition:
+				opacity 0.25s ease,
+				scale 0.3s cubic-bezier(0.23, 0.13, 0.15, 1);
+		}
+
+		.ui-dialog[open]::backdrop {
+			transition: opacity 0.3s ease;
+		}
+
+		@starting-style {
+			.ui-dialog[open] {
+				opacity: 0;
+				scale: 0.85;
+			}
+
+			.ui-dialog[open]::backdrop {
+				opacity: 0;
+			}
+		}
+
+		.ui-dialog[open][inert] {
+			opacity: 0;
+			transition-duration: 0.3s;
+		}
+
+		.ui-dialog[open][inert]::backdrop {
+			opacity: 0;
+		}
+	}
+
+	html:has(.ui-dialog[open]) {
+		overflow: hidden;
+	}
+}

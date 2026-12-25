@@ -1,0 +1,38 @@
+@layer components {
+	.time-target {
+		display: flex;
+		gap: 10px;
+		align-items: center;
+		width: min(248px, 100%);
+		height: 42px;
+		padding: 0 14px;
+		background: var(--time-progress);
+		color: var(--accent-primary);
+		border-radius: var(--radius-day);
+		font-variant-numeric: tabular-nums;
+	}
+
+	.time-target strong {
+		white-space: nowrap;
+	}
+
+	.time-target .ui-linear {
+		flex: 1;
+	}
+
+	.time-target[data-state="reached"] {
+		background: var(--time-reached);
+		color: var(--accent-success);
+	}
+
+	.time-target .ui-linear i {
+		background: currentColor;
+	}
+
+	@media (max-width: 40rem) {
+		.time-target {
+			width: 100%;
+			height: 46px;
+		}
+	}
+}

@@ -1,0 +1,22 @@
+@layer components {
+	.time-entry {
+		padding: 16px;
+		display: grid;
+		grid-template-columns: 1fr auto;
+		gap: 4px 12px;
+		overflow-wrap: anywhere;
+		background: var(--surface-card);
+		border-radius: var(--radius-card);
+	}
+
+	.time-entry span {
+		font: var(--control-label);
+		color: var(--text-muted);
+	}
+
+	.time-entry b {
+		grid-area: 1/2/4/3;
+		color: var(--accent-primary);
+		font: var(--heading-section);
+	}
+}

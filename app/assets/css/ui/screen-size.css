@@ -1,0 +1,18 @@
+@layer components {
+	.dev-screen {
+		position: fixed;
+		bottom: 4px;
+		left: 4px;
+		z-index: 50;
+		pointer-events: none;
+		border-radius: 6px;
+		padding: 4px 6px;
+		font: 12px/1 monospace;
+		background: #18181c;
+		color: #fff;
+
+		@media print {
+			display: none;
+		}
+	}
+}

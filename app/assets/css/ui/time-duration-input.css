@@ -1,0 +1,22 @@
+@layer components {
+	.time-duration {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		font: var(--body-strong);
+		font-variant-numeric: tabular-nums;
+	}
+
+	.time-duration input {
+		text-align: center;
+		background: var(--surface-input);
+		border: 1px solid var(--line);
+		border-radius: var(--radius-input);
+		height: 42px;
+		width: min(96px, 22vw);
+	}
+
+	.time-duration input[aria-invalid="true"] {
+		border-color: var(--accent-danger);
+	}
+}

@@ -1,0 +1,41 @@
+@layer components {
+	.ui-clickable {
+		display: inline-block;
+		user-select: none;
+		touch-action: manipulation;
+		-webkit-tap-highlight-color: transparent;
+		transition: background-color 0.15s ease;
+	}
+
+	.ui-clickable[aria-disabled] {
+		opacity: 0.38;
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		.ui-clickable:not([aria-disabled]) {
+			transition:
+				scale var(--release-duration) ease,
+				background-color 0.15s ease;
+
+			&:active {
+				scale: var(--press-scale);
+				transition-duration: 0s, 0.15s;
+			}
+
+			&.is-releasing:not(:active) {
+				animation: ui-release var(--release-duration) ease;
+				transition-property: background-color;
+			}
+		}
+	}
+
+	@keyframes ui-release {
+		from {
+			scale: var(--press-scale);
+		}
+
+		to {
+			scale: 1;
+		}
+	}
+}

@@ -1,0 +1,15 @@
+@layer components {
+	.ui-circular {
+		width: 44px;
+		height: 44px;
+		transform: rotate(-90deg);
+		fill: none;
+		stroke-width: 4;
+		stroke: var(--surface-control);
+	}
+
+	.ui-circular circle + circle {
+		stroke: var(--accent-primary);
+		transition: stroke-dasharray 0.25s;
+	}
+}

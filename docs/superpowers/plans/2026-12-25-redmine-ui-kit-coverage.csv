@@ -1,0 +1,135 @@
+task,route,example,rounded,penpot_path,penpot_name,penpot_id
+4,/ui-kit#controls,buttons,false,Redmine / Button,Accent · Default,e0a11598-6fa1-809c-8009-25521a7448f1
+4,/ui-kit#controls,buttons,false,Redmine / Button,Accent · Disabled,e0a11598-6fa1-809c-8009-25521b1348ec
+4,/ui-kit#controls,buttons,false,Redmine / Button,Accent · Hover,e0a11598-6fa1-809c-8009-25521ac84f28
+4,/ui-kit#controls,buttons,false,Redmine / Button,Danger · Default,e0a11598-6fa1-809c-8009-25521baa65d0
+4,/ui-kit#controls,buttons,false,Redmine / Button,Danger · Disabled,e0a11598-6fa1-809c-8009-25521c6fbfaa
+4,/ui-kit#controls,buttons,false,Redmine / Button,Danger · Hover,e0a11598-6fa1-809c-8009-25521c0317fb
+4,/ui-kit#controls,buttons,false,Redmine / Button,Primary · Default,e0a11598-6fa1-809c-8009-2551c8519d4b
+4,/ui-kit#controls,buttons,false,Redmine / Button,Primary · Disabled,e0a11598-6fa1-809c-8009-255218a02aad
+4,/ui-kit#controls,buttons,false,Redmine / Button,Primary · Hover,e0a11598-6fa1-809c-8009-2552184ba9e8
+4,/ui-kit#controls,buttons,false,Redmine / Button,Secondary · Default,e0a11598-6fa1-809c-8009-2552193898e1
+4,/ui-kit#controls,buttons,false,Redmine / Button,Secondary · Disabled,e0a11598-6fa1-809c-8009-255219eaee03
+4,/ui-kit#controls,buttons,false,Redmine / Button,Secondary · Hover,e0a11598-6fa1-809c-8009-25521986b16b
+4,/ui-kit#controls,buttons,false,Redmine / Button,Text · Default,e0a11598-6fa1-809c-8009-25521d12858f
+4,/ui-kit#controls,buttons,false,Redmine / Button,Text · Disabled,e0a11598-6fa1-809c-8009-25521dce6d73
+4,/ui-kit#controls,buttons,false,Redmine / Button,Text · Hover,e0a11598-6fa1-809c-8009-25521d73ea37
+4,/ui-kit#controls,buttons,true,Redmine / Rounded / Button,Accent · Default,e0a11598-6fa1-809c-8009-2558edfc7e34
+4,/ui-kit#controls,buttons,true,Redmine / Rounded / Button,Accent · Disabled,e0a11598-6fa1-809c-8009-2558ee28c59f
+4,/ui-kit#controls,buttons,true,Redmine / Rounded / Button,Accent · Hover,e0a11598-6fa1-809c-8009-2558ee0b9d73
+4,/ui-kit#controls,buttons,true,Redmine / Rounded / Button,Danger · Default,e0a11598-6fa1-809c-8009-2558ee8ec973
+4,/ui-kit#controls,buttons,true,Redmine / Rounded / Button,Danger · Disabled,e0a11598-6fa1-809c-8009-2558eeb0a4f3
+4,/ui-kit#controls,buttons,true,Redmine / Rounded / Button,Danger · Hover,e0a11598-6fa1-809c-8009-2558eea2d1e3
+4,/ui-kit#controls,buttons,true,Redmine / Rounded / Button,Primary · Default,e0a11598-6fa1-809c-8009-2558cefb3ec3
+4,/ui-kit#controls,buttons,true,Redmine / Rounded / Button,Primary · Disabled,e0a11598-6fa1-809c-8009-2558ecfdac5d
+4,/ui-kit#controls,buttons,true,Redmine / Rounded / Button,Primary · Hover,e0a11598-6fa1-809c-8009-2558ecc956b8
+4,/ui-kit#controls,buttons,true,Redmine / Rounded / Button,Secondary · Default,e0a11598-6fa1-809c-8009-2558ed641bca
+4,/ui-kit#controls,buttons,true,Redmine / Rounded / Button,Secondary · Disabled,e0a11598-6fa1-809c-8009-2558ed8daea1
+4,/ui-kit#controls,buttons,true,Redmine / Rounded / Button,Secondary · Hover,e0a11598-6fa1-809c-8009-2558ed7952a7
+4,/ui-kit#controls,buttons,true,Redmine / Rounded / Button,Text · Default,e0a11598-6fa1-809c-8009-2558ef0c1038
+4,/ui-kit#controls,buttons,true,Redmine / Rounded / Button,Text · Disabled,e0a11598-6fa1-809c-8009-2558ef2e7571
+4,/ui-kit#controls,buttons,true,Redmine / Rounded / Button,Text · Hover,e0a11598-6fa1-809c-8009-2558ef24f269
+5,/ui-kit#controls,selection,false,Redmine / Checkbox,Checked,e0a11598-6fa1-809c-8009-25524f7f6114
+5,/ui-kit#controls,selection,false,Redmine / Checkbox,Unchecked,e0a11598-6fa1-809c-8009-25524edfccfd
+5,/ui-kit#controls,selection,true,Redmine / Rounded / Checkbox,Checked,e0a11598-6fa1-809c-8009-255905317f84
+5,/ui-kit#controls,selection,true,Redmine / Rounded / Checkbox,Unchecked,e0a11598-6fa1-809c-8009-255904fb3249
+5,/ui-kit#controls,selection,true,Redmine / Rounded / Switch,Off,e0a11598-6fa1-809c-8009-255904d9c90a
+5,/ui-kit#controls,selection,true,Redmine / Rounded / Switch,On,e0a11598-6fa1-809c-8009-25590510a0ab
+5,/ui-kit#controls,selection,false,Redmine / Switch,Off,e0a11598-6fa1-809c-8009-25524e793d15
+5,/ui-kit#controls,selection,false,Redmine / Switch,On,e0a11598-6fa1-809c-8009-25524ef81e9b
+6,/ui-kit#forms,fields,false,Redmine / Inputs,TextInput · Empty,e0a11598-6fa1-809c-8009-255289ebf408
+6,/ui-kit#forms,fields,false,Redmine / Inputs,TextInput · Error,e0a11598-6fa1-809c-8009-25528c586638
+6,/ui-kit#forms,fields,false,Redmine / Inputs,TextInput · Filled,e0a11598-6fa1-809c-8009-25528a869b73
+6,/ui-kit#forms,fields,false,Redmine / Inputs,TextInput · Focused,e0a11598-6fa1-809c-8009-25528b36b32c
+6,/ui-kit#forms,fields,true,Redmine / Rounded / Inputs,TextInput · Empty,e0a11598-6fa1-809c-8009-25591e1209ce
+6,/ui-kit#forms,fields,true,Redmine / Rounded / Inputs,TextInput · Error,e0a11598-6fa1-809c-8009-25592074f3ab
+6,/ui-kit#forms,fields,true,Redmine / Rounded / Inputs,TextInput · Filled,e0a11598-6fa1-809c-8009-25591ed1cb72
+6,/ui-kit#forms,fields,true,Redmine / Rounded / Inputs,TextInput · Focused,e0a11598-6fa1-809c-8009-25591fb31e50
+10,/ui-kit#forms,calendar,false,Redmine / Inputs,DatePicker,e0a11598-6fa1-809c-8009-25528fba76e7
+10,/ui-kit#forms,calendar,true,Redmine / Rounded / Inputs,DatePicker,e0a11598-6fa1-809c-8009-255923fb6dcb
+11,/ui-kit#controls,filters,false,Redmine / Filters,AuthorFilter,e0a11598-6fa1-809c-8009-255290166e57
+11,/ui-kit#controls,filters,false,Redmine / Filters,ProjectFilter · Active,e0a11598-6fa1-809c-8009-25524f9e8f2a
+11,/ui-kit#controls,filters,false,Redmine / Filters,ProjectFilter · Default,e0a11598-6fa1-809c-8009-25524eeac5f5
+11,/ui-kit#forms,issue-fields,false,Redmine / IssueFields,AssigneeField,e0a11598-6fa1-809c-8009-25528d32cb7c
+11,/ui-kit#forms,issue-fields,false,Redmine / IssueFields,ParentIssueField,e0a11598-6fa1-809c-8009-25528df272cc
+11,/ui-kit#forms,issue-fields,false,Redmine / IssueFields,ProgressField,e0a11598-6fa1-809c-8009-25528d90b726
+11,/ui-kit#forms,issue-fields,false,Redmine / IssueFields,StatusField,e0a11598-6fa1-809c-8009-25528cd02939
+11,/ui-kit#forms,issue-fields,false,Redmine / Menus,AssigneeMenu,e0a11598-6fa1-809c-8009-25528e82b5cc
+11,/ui-kit#forms,issue-fields,false,Redmine / Menus,StatusMenu,e0a11598-6fa1-809c-8009-25528f45748a
+11,/ui-kit#controls,badges,false,Redmine / PriorityBadge,High,e0a11598-6fa1-809c-8009-255222a324c5
+11,/ui-kit#controls,badges,false,Redmine / PriorityBadge,Low,e0a11598-6fa1-809c-8009-255221627048
+11,/ui-kit#controls,badges,false,Redmine / PriorityBadge,Normal,e0a11598-6fa1-809c-8009-2552220b0377
+11,/ui-kit#controls,badges,false,Redmine / PriorityBadge,Urgent,e0a11598-6fa1-809c-8009-25522353ca50
+11,/ui-kit#controls,filters,true,Redmine / Rounded / Filters,ActivityFilter,e0a11598-6fa1-809c-8009-255947d1ba6a
+11,/ui-kit#controls,filters,true,Redmine / Rounded / Filters,AuthorFilter,e0a11598-6fa1-809c-8009-25592430ce7c
+11,/ui-kit#controls,filters,true,Redmine / Rounded / Filters,ProjectFilter · Active,e0a11598-6fa1-809c-8009-255905208a71
+11,/ui-kit#controls,filters,true,Redmine / Rounded / Filters,ProjectFilter · Default,e0a11598-6fa1-809c-8009-255904eb6bd0
+11,/ui-kit#forms,issue-fields,true,Redmine / Rounded / IssueFields,AssigneeField,e0a11598-6fa1-809c-8009-25591f39f36a
+11,/ui-kit#forms,issue-fields,true,Redmine / Rounded / IssueFields,ParentIssueField,e0a11598-6fa1-809c-8009-255920d0e761
+11,/ui-kit#forms,issue-fields,true,Redmine / Rounded / IssueFields,ProgressField,e0a11598-6fa1-809c-8009-255920160293
+11,/ui-kit#forms,issue-fields,true,Redmine / Rounded / IssueFields,StatusField,e0a11598-6fa1-809c-8009-25591e70bec7
+11,/ui-kit#controls,badges,true,Redmine / Rounded / PriorityBadge,High,e0a11598-6fa1-809c-8009-2558f0b665f6
+11,/ui-kit#controls,badges,true,Redmine / Rounded / PriorityBadge,Low,e0a11598-6fa1-809c-8009-2558f096b730
+11,/ui-kit#controls,badges,true,Redmine / Rounded / PriorityBadge,Normal,e0a11598-6fa1-809c-8009-2558f0a54292
+11,/ui-kit#controls,badges,true,Redmine / Rounded / PriorityBadge,Urgent,e0a11598-6fa1-809c-8009-2558f0ca78f0
+11,/ui-kit#controls,badges,true,Redmine / Rounded / StatusBadge,InProgress,e0a11598-6fa1-809c-8009-2558efdda1d4
+11,/ui-kit#controls,badges,true,Redmine / Rounded / StatusBadge,InReview,e0a11598-6fa1-809c-8009-2558eff972c7
+11,/ui-kit#controls,badges,true,Redmine / Rounded / StatusBadge,New,e0a11598-6fa1-809c-8009-2558efd44c99
+11,/ui-kit#controls,badges,true,Redmine / Rounded / StatusBadge,Resolved,e0a11598-6fa1-809c-8009-2558f011fef6
+11,/ui-kit#controls,badges,false,Redmine / StatusBadge,InProgress,e0a11598-6fa1-809c-8009-25521f6bb96e
+11,/ui-kit#controls,badges,false,Redmine / StatusBadge,InReview,e0a11598-6fa1-809c-8009-25521ff9419d
+11,/ui-kit#controls,badges,false,Redmine / StatusBadge,New,e0a11598-6fa1-809c-8009-25521eeba1d3
+11,/ui-kit#controls,badges,false,Redmine / StatusBadge,Resolved,e0a11598-6fa1-809c-8009-25522072e7e8
+12,/ui-kit#forms,comment,false,Redmine / Attachments,AttachmentItem,e0a11598-6fa1-809c-8009-255290c07d25
+12,/ui-kit#forms,comment,false,Redmine / Dialogs,AddCommentDialog,e0a11598-6fa1-809c-8009-255290a526ef
+12,/ui-kit#forms,comment,true,Redmine / Rounded / Dialogs,AddCommentDialog,e0a11598-6fa1-809c-8009-2559227151bb
+12,/ui-kit#issues,watchers,true,Redmine / Rounded / Watchers,AddWatcherButton,e0a11598-6fa1-809c-8009-255968c7b274
+12,/ui-kit#issues,watchers,true,Redmine / Rounded / Watchers,WatcherChip · FullName,e0a11598-6fa1-809c-8009-25596891fd50
+12,/ui-kit#issues,watchers,true,Redmine / Rounded / Watchers,WatcherChip · ShortName,e0a11598-6fa1-809c-8009-255968b1cb0f
+12,/ui-kit#issues,watchers,false,Redmine / Watchers,AddWatcherButton,e0a11598-6fa1-809c-8009-2552644a7b98
+12,/ui-kit#issues,watchers,false,Redmine / Watchers,WatcherChip · FullName,e0a11598-6fa1-809c-8009-25526439ed7f
+12,/ui-kit#issues,watchers,false,Redmine / Watchers,WatcherChip · ShortName,e0a11598-6fa1-809c-8009-25526441f499
+13,/ui-kit#issues,issue-list,false,Redmine / IssueTable,IssueTableHeader,e0a11598-6fa1-809c-8009-2552625fc46c
+13,/ui-kit#issues,issue-list,false,Redmine / IssueTable,IssueTableRow,e0a11598-6fa1-809c-8009-2552627a79b3
+13,/ui-kit#issues,issue-list,false,Redmine / Mobile,IssueCard,e0a11598-6fa1-809c-8009-255265d05d70
+13,/ui-kit#issues,issue-list,false,Redmine / Mobile,SubtaskCard,e0a11598-6fa1-809c-8009-255265e77596
+13,/ui-kit#issues,navigation,false,Redmine / Navigation,IssueTabs · Desktop,e0a11598-6fa1-809c-8009-255264c50076
+13,/ui-kit#issues,navigation,false,Redmine / Navigation,IssueTabs · Mobile,e0a11598-6fa1-809c-8009-2552617e589c
+13,/ui-kit#issues,navigation,false,Redmine / Navigation,MainNav,e0a11598-6fa1-809c-8009-255261244b52
+13,/ui-kit#issues,navigation,true,Redmine / Rounded / Navigation,IssueTabs · Mobile,e0a11598-6fa1-809c-8009-255947c0c2ce
+13,/ui-kit#issues,navigation,true,Redmine / Rounded / Navigation,MainNav,e0a11598-6fa1-809c-8009-255947aa5d89
+14,/ui-kit#time,daily,false,Redmine / DailyTarget,Desktop · InProgress,e0a11598-6fa1-809c-8009-2552a97f9d8f
+14,/ui-kit#time,daily,false,Redmine / DailyTarget,Desktop · Reached,e0a11598-6fa1-809c-8009-2552a9b7ba53
+14,/ui-kit#time,daily,false,Redmine / DailyTarget,Mobile · InProgress,e0a11598-6fa1-809c-8009-2552a9a573d6
+14,/ui-kit#time,daily,false,Redmine / DailyTarget,Mobile · Reached,e0a11598-6fa1-809c-8009-2552a9cd6ad2
+14,/ui-kit#time,daily,true,Redmine / Rounded / DailyTarget,Desktop · InProgress,e0a11598-6fa1-809c-8009-255948ef1451
+14,/ui-kit#time,daily,true,Redmine / Rounded / DailyTarget,Desktop · Reached,e0a11598-6fa1-809c-8009-2559490d59b2
+14,/ui-kit#time,daily,true,Redmine / Rounded / DailyTarget,Mobile · InProgress,e0a11598-6fa1-809c-8009-255948fff32c
+14,/ui-kit#time,daily,true,Redmine / Rounded / DailyTarget,Mobile · Reached,e0a11598-6fa1-809c-8009-255949361a0f
+14,/ui-kit#time,quick,true,Redmine / Rounded / TimeTracking,DurationInput,e0a11598-6fa1-809c-8009-2559241e2c4f
+14,/ui-kit#time,daily,true,Redmine / Rounded / TimeTracking,MissingTimeBanner · Mobile,e0a11598-6fa1-809c-8009-255949b847bc
+14,/ui-kit#time,quick,true,Redmine / Rounded / TimeTracking,QuickTimeEntry,e0a11598-6fa1-809c-8009-25594c5e5eed
+14,/ui-kit#time,quick,false,Redmine / TimeTracking,DurationInput,e0a11598-6fa1-809c-8009-2552a7bf9ef5
+14,/ui-kit#time,daily,false,Redmine / TimeTracking,MissingTimeBanner · Mobile,e0a11598-6fa1-809c-8009-2552ad1cb56a
+14,/ui-kit#time,quick,false,Redmine / TimeTracking,QuickTimeEntry,e0a11598-6fa1-809c-8009-2552a81b413b
+14,/ui-kit#time,daily,false,Redmine / TimeTracking,TimeEntryCard · Mobile,e0a11598-6fa1-809c-8009-2552ad31019c
+15,/ui-kit#time,time-dialog,false,Redmine / Dialogs,LogTimeDialog,e0a11598-6fa1-809c-8009-2552a6c3833b
+15,/ui-kit#time,time-dialog,true,Redmine / Rounded / Dialogs,LogTimeDialog,e0a11598-6fa1-809c-8009-255921ad60b6
+15,/ui-kit#time,timer,true,Redmine / Rounded / Timer,Idle,e0a11598-6fa1-809c-8009-25594abf172d
+15,/ui-kit#time,timer,true,Redmine / Rounded / Timer,Paused,e0a11598-6fa1-809c-8009-25594bd38821
+15,/ui-kit#time,timer,true,Redmine / Rounded / Timer,Running,e0a11598-6fa1-809c-8009-25594b25c4b4
+15,/ui-kit#time,timer,false,Redmine / Timer,Idle,e0a11598-6fa1-809c-8009-2552aad42aa2
+15,/ui-kit#time,timer,false,Redmine / Timer,Paused,e0a11598-6fa1-809c-8009-2552abbf896e
+15,/ui-kit#time,timer,false,Redmine / Timer,Running,e0a11598-6fa1-809c-8009-2552ab475ee2
+16,/ui-kit#issues,actions,false,Redmine / IssueActions,AddCommentButton,e0a11598-6fa1-809c-8009-255263b88348
+16,/ui-kit#issues,actions,false,Redmine / IssueActions,AssigneeSelect,e0a11598-6fa1-809c-8009-25526386c1bb
+16,/ui-kit#issues,actions,false,Redmine / IssueActions,EditIssueButton,e0a11598-6fa1-809c-8009-255261960184
+16,/ui-kit#issues,actions,false,Redmine / IssueActions,LogTimeButton,e0a11598-6fa1-809c-8009-25526394547a
+16,/ui-kit#issues,actions,false,Redmine / IssueActions,MoreActionsButton,e0a11598-6fa1-809c-8009-255261a7ceca
+16,/ui-kit#issues,actions,false,Redmine / IssueActions,StatusSelect,e0a11598-6fa1-809c-8009-25526378ec70
+16,/ui-kit#issues,actions,true,Redmine / Rounded / IssueActions,AddCommentButton,e0a11598-6fa1-809c-8009-25590737a1a9
+16,/ui-kit#issues,actions,true,Redmine / Rounded / IssueActions,AssigneeSelect,e0a11598-6fa1-809c-8009-25590763c6d0
+16,/ui-kit#issues,actions,true,Redmine / Rounded / IssueActions,EditIssueButton,e0a11598-6fa1-809c-8009-255906dc8f10
+16,/ui-kit#issues,actions,true,Redmine / Rounded / IssueActions,LogTimeButton,e0a11598-6fa1-809c-8009-2559071353c6
+16,/ui-kit#issues,actions,true,Redmine / Rounded / IssueActions,MoreActionsButton,e0a11598-6fa1-809c-8009-255906fd5015
+16,/ui-kit#issues,actions,true,Redmine / Rounded / IssueActions,StatusSelect,e0a11598-6fa1-809c-8009-2559074a2c50

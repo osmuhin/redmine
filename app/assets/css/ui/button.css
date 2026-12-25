@@ -1,0 +1,49 @@
+@layer components {
+	.ui-button {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 8px;
+		padding: 0 16px;
+		height: 40px;
+		border-radius: var(--radius-button);
+		font: var(--control-button);
+		color: var(--text-on-accent);
+		background: var(--accent-primary);
+		--hover: var(--button-hover);
+		white-space: nowrap;
+		max-width: 100%;
+
+		&[data-variant="secondary"] {
+			background: var(--surface-control);
+			color: var(--text-primary);
+			--hover: var(--secondary-hover);
+			border: 1px solid var(--line);
+		}
+
+		&[data-variant="accent"] {
+			background: var(--accent-bg);
+			color: var(--text-link);
+			--hover: var(--accent-hover);
+		}
+
+		&[data-variant="danger"] {
+			background: var(--danger-bg);
+			color: var(--accent-danger);
+			--hover: var(--danger-hover);
+			border: 1px solid var(--line);
+		}
+
+		&[data-variant="text"] {
+			background: transparent;
+			color: var(--text-link);
+			--hover: var(--text-hover);
+			--intensity: 0;
+		}
+
+		&:hover:not([aria-disabled]),
+		.kit-hover & {
+			background: var(--hover);
+		}
+	}
+}

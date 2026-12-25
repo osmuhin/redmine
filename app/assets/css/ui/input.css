@@ -1,0 +1,70 @@
+@layer components {
+	.ui-field {
+		min-width: 0;
+	}
+
+	.ui-box {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		min-width: 0;
+		min-height: 42px;
+		width: 100%;
+		padding: 0 15px;
+		border-radius: var(--radius-input);
+		border: 1px solid var(--edge);
+		background: var(--surface-input);
+		color: var(--text-primary);
+		text-align: left;
+
+		& :is(input, textarea) {
+			min-width: 0;
+			flex: 1;
+			outline: none;
+			height: 40px;
+		}
+
+		& :is(input, textarea)::placeholder {
+			color: var(--text-muted);
+		}
+
+		&:has(textarea) {
+			border-radius: var(--radius-comment);
+			align-items: flex-start;
+			padding-block: 12px;
+		}
+
+		& textarea {
+			height: auto;
+			min-height: 76px;
+			resize: vertical;
+		}
+
+		&:focus-within,
+		&:has(.kit-focus) {
+			border-color: var(--focus);
+		}
+
+		&.ui-invalid:has(:focus-visible) {
+			outline: 2px solid var(--focus);
+			outline-offset: 3px;
+		}
+
+		&.ui-invalid {
+			border-color: var(--accent-danger);
+		}
+
+		&.ui-invalid .iconify {
+			color: var(--accent-danger);
+		}
+
+		&:has(:disabled) {
+			opacity: 0.5;
+		}
+
+		& .iconify {
+			flex-shrink: 0;
+			color: var(--text-secondary);
+		}
+	}
+}

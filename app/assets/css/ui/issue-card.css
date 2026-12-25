@@ -1,0 +1,31 @@
+@layer components {
+	.issue-card {
+		padding: 16px;
+		background: var(--surface-raised);
+		border-radius: var(--radius-card);
+		border: 1px solid var(--line);
+		overflow-wrap: anywhere;
+		display: grid;
+		gap: 10px;
+		font: var(--control-label);
+	}
+
+	.issue-card > header,
+	.issue-card > div {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		gap: 8px;
+		flex-wrap: wrap;
+	}
+
+	.issue-card > header,
+	.issue-card > p,
+	.issue-card > div > span {
+		color: var(--text-muted);
+	}
+
+	.issue-card strong {
+		font: var(--heading-card);
+	}
+}

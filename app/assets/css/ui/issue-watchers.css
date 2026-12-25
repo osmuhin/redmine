@@ -1,0 +1,28 @@
+@layer components {
+	.issue-watchers,
+	.issue-watchers > span {
+		display: flex;
+		gap: 8px;
+		align-items: center;
+		flex-wrap: wrap;
+	}
+
+	.issue-watchers > span {
+		background: var(--surface-control);
+		padding: 7px 10px;
+		border-radius: var(--radius-button);
+	}
+
+	.issue-watchers b {
+		background: var(--badge-purple);
+		color: var(--accent-ai);
+		border-radius: 50%;
+		width: 26px;
+		line-height: 26px;
+		text-align: center;
+	}
+
+	.issue-watchers button {
+		min-width: 24px;
+	}
+}

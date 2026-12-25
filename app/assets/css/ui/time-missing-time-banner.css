@@ -1,0 +1,16 @@
+@layer components {
+	.time-missing {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 8px;
+		padding: 10px 14px;
+		border: 1px solid var(--line);
+		border-radius: var(--radius-card);
+		color: var(--accent-warning);
+	}
+
+	.time-missing button {
+		margin-left: auto;
+	}
+}

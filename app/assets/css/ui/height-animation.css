@@ -1,0 +1,12 @@
+@layer components {
+	.ui-height {
+		overflow: clip;
+		height: var(--height);
+		transition: height var(--duration) ease;
+		overflow-clip-margin: 1px;
+	}
+
+	.ui-height > div {
+		display: flow-root;
+	}
+}

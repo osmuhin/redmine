@@ -1,0 +1,11 @@
+@layer components {
+	.log-duration {
+		flex-wrap: wrap;
+		gap: 6px;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		font: var(--control-label);
+		color: var(--text-secondary);
+	}
+}

@@ -1,0 +1,61 @@
+@layer components {
+	.ui-picker > input[readonly] {
+		cursor: pointer;
+		padding-right: 66px;
+	}
+
+	.calendar-icon {
+		position: absolute;
+		top: 12px;
+		right: 14px;
+		pointer-events: none;
+		color: var(--text-secondary);
+	}
+
+	.calendar-icon:has(+ button) {
+		right: 42px;
+	}
+
+	.calendar {
+		width: min(300px, 100vw - 16px);
+		text-align: center;
+		max-height: var(--popup-max);
+
+		& header {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+		}
+
+		& header button {
+			font-size: 22px;
+			width: 36px;
+		}
+
+		& div {
+			display: grid;
+			grid-template-columns: repeat(7, 1fr);
+			gap: 3px;
+			margin: 6px;
+		}
+
+		& span {
+			color: var(--text-muted);
+			font: var(--control-caption);
+		}
+
+		& button {
+			height: 34px;
+			border-radius: var(--radius-label);
+		}
+
+		& button:hover {
+			background: var(--surface-control);
+		}
+
+		& button[aria-pressed="true"] {
+			background: var(--accent-primary);
+			color: var(--text-on-accent);
+		}
+	}
+}

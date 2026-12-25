@@ -1,0 +1,78 @@
+@layer components {
+	.ui-switch {
+		display: inline-flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		padding: 0 12px;
+		height: 40px;
+		background: var(--highlight);
+		border: 1px solid var(--line);
+		border-radius: var(--radius-button);
+		font: var(--control-caption);
+		font-weight: 500;
+		cursor: pointer;
+		user-select: none;
+
+		& span {
+			position: relative;
+			width: 34px;
+			height: 20px;
+			flex-shrink: 0;
+		}
+
+		& input {
+			position: absolute;
+			inset: 0;
+			opacity: 0;
+			cursor: inherit;
+			z-index: 1;
+		}
+
+		& i {
+			display: block;
+			border-radius: 20px;
+			background: var(--switch-off);
+			padding: 2px;
+			transition: background 0.2s;
+		}
+
+		& i:before {
+			content: "";
+			display: block;
+			width: 16px;
+			height: 16px;
+			background: var(--text-primary);
+			border-radius: 50px;
+			transition:
+				transform 0.2s,
+				width 0.2s;
+		}
+
+		& input:checked + i {
+			background: var(--switch-on);
+		}
+
+		& input:checked + i:before {
+			transform: translateX(14px);
+		}
+
+		&:active input:enabled + i:before {
+			width: 20px;
+		}
+
+		&:active input:enabled:checked + i:before {
+			transform: translateX(10px);
+		}
+
+		&:has(:focus-visible) {
+			outline: 2px solid var(--focus);
+			outline-offset: 3px;
+		}
+
+		&:has(:disabled) {
+			opacity: 0.42;
+			cursor: not-allowed;
+		}
+	}
+}

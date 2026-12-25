@@ -1,0 +1,47 @@
+@layer components {
+	.issue-priority {
+		display: inline-flex;
+		align-items: center;
+		height: 34px;
+		padding: 0 12px;
+		gap: 2px;
+		color: var(--text-secondary);
+		background: color-mix(in srgb, currentColor 9%, transparent);
+		border-radius: var(--radius-label);
+		font: var(--control-button);
+
+		&[data-priority="Low"] {
+			color: var(--accent-info);
+		}
+
+		&[data-priority="High"] {
+			color: var(--accent-warning);
+		}
+
+		&[data-priority="Urgent"] {
+			color: var(--accent-danger);
+		}
+
+		& i {
+			width: 3px;
+			height: 5px;
+			margin-top: 8px;
+			background: currentColor;
+			border-radius: 1px;
+		}
+
+		& i:nth-child(2) {
+			height: 9px;
+			margin-top: 4px;
+		}
+
+		& i:nth-child(3) {
+			height: 13px;
+			margin: 0 6px 0 0;
+		}
+
+		& .dim {
+			opacity: 0.25;
+		}
+	}
+}

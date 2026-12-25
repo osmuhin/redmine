@@ -1,0 +1,44 @@
+@layer components {
+	.ui-check {
+		display: inline-flex;
+		align-items: center;
+		gap: 10px;
+		font: var(--control-label);
+		min-height: 40px;
+		cursor: pointer;
+
+		& input {
+			appearance: none;
+			display: grid;
+			place-content: center;
+			width: 18px;
+			height: 18px;
+			background: var(--surface-input);
+			border: 1px solid #fff5;
+			border-radius: 5px;
+			cursor: inherit;
+		}
+
+		& input:checked {
+			background: var(--accent-primary);
+		}
+
+		& input:checked:after {
+			content: "";
+			width: 10px;
+			height: 6px;
+			border: solid var(--text-on-accent);
+			border-width: 0 0 2px 2px;
+			transform: translateY(-1px) rotate(-45deg);
+		}
+
+		&:has(:disabled) {
+			opacity: 0.4;
+			cursor: not-allowed;
+		}
+	}
+
+	[data-rounded="true"] .ui-check input {
+		border-radius: 50%;
+	}
+}

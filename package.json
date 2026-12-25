@@ -3,6 +3,8 @@
 	"type": "module",
 	"private": true,
 	"scripts": {
+		"format": "node format-client.mjs",
+		"format:check": "node format-client.mjs --check",
 		"build": "nuxt build",
 		"dev": "nuxt dev",
 		"generate": "nuxt generate",
@@ -19,7 +21,16 @@
 		"vue-router": "^5.7.6"
 	},
 	"devDependencies": {
+		"@iconify-json/heroicons": "^1.2.3",
+		"@playwright/test": "^1.66.1",
 		"@types/node": "^26.6.12",
-		"sass-embedded": "^2.3.0"
+		"@vue/compiler-dom": "3.5.48",
+		"@vue/compiler-sfc": "3.5.48",
+		"postcss": "8.5.35",
+		"prettier": "^3.10.3",
+		"prettier-plugin-organize-attributes": "^1.0.0",
+		"prettier-plugin-tailwindcss": "^0.8.1",
+		"typescript": "6.0.3",
+		"vue-tsc": "^3.4.4"
 	}
 }

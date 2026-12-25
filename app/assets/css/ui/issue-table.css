@@ -1,0 +1,41 @@
+@layer components {
+	.issue-table {
+		overflow: auto;
+		border-radius: var(--radius-card);
+		border: 1px solid var(--line);
+	}
+
+	.issue-table table {
+		width: 100%;
+		text-align: left;
+		font: var(--control-label);
+	}
+
+	.issue-table :is(td, th) {
+		padding: 0 12px;
+	}
+
+	.issue-table th {
+		height: 42px;
+		background: var(--highlight);
+		font: var(--control-caption);
+		color: var(--text-secondary);
+	}
+
+	.issue-table td {
+		height: 68px;
+		border-top: 1px solid var(--line);
+	}
+
+	.issue-table strong {
+		display: block;
+		max-width: clamp(170px, 24vw, 480px);
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	.issue-table small {
+		color: var(--text-muted);
+	}
+}

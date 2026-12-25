@@ -1,0 +1,19 @@
+@layer components {
+	.main-nav {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px;
+	}
+
+	.main-nav button {
+		padding: 10px 14px;
+		border-radius: var(--radius-button);
+		color: var(--text-secondary);
+		font: var(--control-button);
+	}
+
+	.main-nav button:is(:hover, [aria-current]) {
+		background: var(--accent-bg);
+		color: var(--text-link);
+	}
+}

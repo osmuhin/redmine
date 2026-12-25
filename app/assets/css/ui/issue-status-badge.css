@@ -1,0 +1,38 @@
+@layer components {
+	.issue-status {
+		display: inline-flex;
+		align-items: center;
+		gap: 7px;
+		white-space: nowrap;
+		height: 32px;
+		padding: 0 12px;
+		border: 1px solid var(--line);
+		border-radius: var(--radius-label);
+		font: var(--control-button);
+		color: var(--text-secondary);
+		background: var(--surface-control);
+
+		&:before {
+			content: "";
+			width: 6px;
+			height: 6px;
+			border-radius: 100%;
+			background: currentColor;
+		}
+
+		&[data-status="InProgress"] {
+			color: var(--accent-success);
+			background: var(--badge-green);
+		}
+
+		&[data-status="InReview"] {
+			color: var(--accent-ai);
+			background: var(--badge-purple);
+		}
+
+		&[data-status="Resolved"] {
+			color: var(--accent-info);
+			background: var(--badge-blue);
+		}
+	}
+}

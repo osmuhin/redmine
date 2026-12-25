@@ -1,0 +1,33 @@
+@layer components {
+	.ui-modal {
+		padding: 24px;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: 18px;
+	}
+
+	.ui-modal > header,
+	.ui-modal > footer {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		justify-content: space-between;
+	}
+
+	.ui-modal > header h2 {
+		margin: 0;
+		font: var(--heading-dialog);
+		color: var(--text-primary);
+	}
+
+	.ui-modal > footer {
+		justify-content: flex-end;
+		flex-wrap: wrap;
+	}
+
+	@media (max-width: 40rem) {
+		.ui-modal {
+			padding: 16px;
+		}
+	}
+}

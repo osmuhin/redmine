@@ -1,0 +1,16 @@
+@layer components {
+	.ui-spinner {
+		width: 22px;
+		height: 22px;
+		border: 2px solid var(--surface-control);
+		border-top-color: var(--accent-primary);
+		border-radius: 50%;
+		animation: kit-spin 0.85s linear infinite;
+	}
+
+	@keyframes kit-spin {
+		to {
+			transform: rotate(360deg);
+		}
+	}
+}

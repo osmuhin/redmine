@@ -1,0 +1,13 @@
+@layer components {
+	.issue-file {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		overflow-wrap: anywhere;
+		font: var(--control-caption);
+	}
+
+	.issue-file button {
+		margin-left: auto;
+	}
+}

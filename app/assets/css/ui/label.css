@@ -1,0 +1,8 @@
+@layer components {
+	.ui-label {
+		display: block;
+		color: var(--text-secondary);
+		font: var(--control-label);
+		margin-bottom: 7px;
+	}
+}
