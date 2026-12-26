@@ -1,7 +1,8 @@
 @import "tailwindcss";
 
-@import "./fonts.css";
-@import "./typography.css";
-@import "./breakpoints.css";
+@import "./theme/fonts.css";
+@import "./theme/typography.css";
+@import "./theme/breakpoints.css";
+@import "./theme/colors.css";
+
 @import "./base.css";
-@import "./theme.css";

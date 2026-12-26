@@ -1,0 +1,30 @@
+@theme static {
+	/* Surfaces */
+	--color-canvas:  #060606;
+	--color-panel:   #18181c;
+	--color-raised:  #1b1b21;
+	--color-card:    #24242c;
+	--color-input:   #121217;
+	--color-control: #2b2b32;
+
+	/* Text */
+	--color-primary:   #f5f5f9;
+	--color-body:      #dfdee7;
+	--color-secondary: #b0b0bf;
+	--color-muted:     #9999ac;
+	--color-link:      #d6c7f0;
+	--color-on-accent: #21182c;
+
+	/* Accents */
+	--color-accent:      #d4b9f5;
+	--color-accent-soft: #312e41;
+	--color-success:     #97dbb3;
+	--color-warning:     #f5bf7c;
+	--color-danger:      #ffb6b6;
+	--color-info:        #a5d7fb;
+
+	/* Borders */
+	--color-border:        #ffffff1a;
+	--color-border-strong: #ffffff26;
+	--color-highlight:     #ffffff09;
+}
