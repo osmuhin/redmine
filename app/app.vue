@@ -1,4 +1,9 @@
+<template>
+	<NuxtPage />
+</template>
+
 <script setup lang="ts">
+
 import interLatinUrl from '~/assets/fonts/inter-latin-normal.woff2?url'
 
 if (import.meta.server) {
@@ -14,10 +19,5 @@ if (import.meta.server) {
 		]
 	})
 }
-</script>
 
-<template>
-	<div class="">
-		Hello world
-	</div>
-</template>
+</script>

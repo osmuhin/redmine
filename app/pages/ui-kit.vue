@@ -1,0 +1,64 @@
+<template>
+	<main class="kit min-h-screen bg-[#060606] px-6 py-8 text-zinc-100 sm:px-4">
+		<div class="mx-auto max-w-6xl">
+			<h1 class="mb-8 text-2xl font-semibold">
+				Redmine <span class="mx-2 text-zinc-500">/</span> UI-kit
+			</h1>
+
+			<div class="grid grid-cols-[14rem_minmax(0,1fr)] gap-8 md:grid-cols-1">
+				<nav class="sticky top-6 flex flex-col self-start md:static md:flex-row md:flex-wrap" aria-label="Разделы">
+					<a
+						class="rounded-lg px-3 py-2 text-sm text-zinc-300 hover:bg-zinc-900 hover:text-purple-200"
+						v-for="{ id, title } in sections"
+						:key="id"
+						:href="'#' + id"
+					>
+						{{ title }}
+					</a>
+				</nav>
+
+				<div class="kit-content space-y-8">
+					<section
+						class="scroll-mt-6 space-y-3 target:text-purple-200"
+						v-for="({ id, title, pending }, index) in sections"
+						:id="id"
+						:key="id"
+					>
+						<h2 class="text-lg font-semibold">
+							<span class="mr-2 font-mono text-sm text-purple-300">0{{ index + 1 }}</span>
+							{{ title }}
+						</h2>
+
+						<div class="kit-grid grid grid-cols-2 gap-4 text-zinc-100 lg:grid-cols-1">
+							<article class="col-span-full rounded-xl border border-white/10 bg-zinc-900 p-5" v-if="id === 'foundations'">
+								<h3 class="mb-3 text-sm text-zinc-400">Inter · кириллица и латиница</h3>
+								<p class="text-2xl font-semibold">Задача #128 · Redmine</p>
+								<p class="mt-2">Проверить интерфейс <em>до 18:30</em></p>
+							</article>
+						</div>
+
+						<p class="text-sm text-zinc-400">К переносу — {{ pending }}</p>
+					</section>
+				</div>
+			</div>
+		</div>
+
+		<DevOnly>
+			<DevScreenSize />
+		</DevOnly>
+	</main>
+</template>
+
+<script setup lang="ts">
+
+useHead({ title: 'UI-kit · Redmine', htmlAttrs: { lang: 'ru' } })
+
+const sections = [
+	{ id: 'foundations', title: 'Основа', pending: 'Палитра, типографика, блик по краю, прогресс' },
+	{ id: 'controls', title: 'Элементы управления', pending: 'Кнопки, выбор, статус и приоритет, фильтры' },
+	{ id: 'issues', title: 'Задачи и навигация', pending: 'Наблюдатели, навигация, список задач, действия с задачей' },
+	{ id: 'forms', title: 'Формы и диалоги', pending: 'Поля ввода, список, календарь, поля задачи, модальное окно, комментарии' },
+	{ id: 'time', title: 'Учёт времени', pending: 'Дневная цель, таймер, трудозатраты' }
+]
+
+</script>

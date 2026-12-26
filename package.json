@@ -3,6 +3,8 @@
 	"type": "module",
 	"private": true,
 	"scripts": {
+		"format": "node format-client.mjs",
+		"format:check": "node format-client.mjs --check",
 		"build": "nuxt build",
 		"dev": "nuxt dev",
 		"generate": "nuxt generate",
@@ -16,9 +18,16 @@
 		"tailwindcss": "^4.3.5",
 		"vite": "^8.4.6",
 		"vue": "^3.5.48",
-		"vue-router": "^5.7.6"
+		"vue-router": "^5.7.7"
 	},
 	"devDependencies": {
-		"@types/node": "^26.6.12"
+		"@types/node": "^26.6.12",
+		"@vue/compiler-dom": "3.5.48",
+		"@vue/compiler-sfc": "3.5.48",
+		"postcss": "8.5.35",
+		"prettier": "^3.10.3",
+		"prettier-plugin-organize-attributes": "^1.0.0",
+		"prettier-plugin-tailwindcss": "^0.8.1",
+		"typescript": "7.1.2"
 	}
 }

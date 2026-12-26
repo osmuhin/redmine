@@ -1,0 +1,20 @@
+@layer base {
+	@media (prefers-reduced-motion: no-preference) {
+		html {
+			scroll-behavior: smooth;
+		}
+	}
+
+	body {
+		cursor: default;
+		line-height: 1;
+	}
+
+	:focus-visible {
+		/* outline: none; */
+	}
+
+	img {
+		user-select: none;
+	}
+}

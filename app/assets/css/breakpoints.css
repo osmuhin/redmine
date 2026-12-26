@@ -1,5 +1,17 @@
 @theme {
+	/*
+	 * Desktop-first breakpoints: @custom-variant uses max-width, so several queries can match at once.
+	 * Tailwind sorts variant CSS by --breakpoint-* ascending; the last matching rule wins.
+	 * Invert sort values so smaller viewports (sm) are emitted after larger ones (xl).
+	 */
 	--breakpoint-*: initial;
+	--breakpoint-3xl: 10rem;
+	--breakpoint-2xl: 20rem;
+	--breakpoint-xl: 30rem;
+	--breakpoint-lg: 40rem;
+	--breakpoint-md: 50rem;
+	--breakpoint-sm: 60rem;
+	--breakpoint-xs: 70rem;
 }
 
 @custom-variant 3xl (@media (max-width: 100rem));
