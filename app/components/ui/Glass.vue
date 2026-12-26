@@ -13,8 +13,10 @@
 
 <script setup lang="ts">
 
+import type { Component } from 'vue'
+
 export interface UiGlassProps {
-	tag?: string
+	tag?: string | Component
 	glareAngle?: number
 	glareIntensity?: number
 }

@@ -1,4 +1,23 @@
 @layer base {
+	[data-rounding="soft"] {
+		--ui-radius-sm: 8px;
+		--ui-radius-base: 12px;
+		--ui-radius-lg: 14px;
+	}
+
+	:root,
+	[data-rounding="medium"] {
+		--ui-radius-sm: 12px;
+		--ui-radius-base: 16px;
+		--ui-radius-lg: 20px;
+	}
+
+	[data-rounding="full"] {
+		--ui-radius-sm: 999999px;
+		--ui-radius-base: 999999px;
+		--ui-radius-lg: 999999px;
+	}
+
 	@media (prefers-reduced-motion: no-preference) {
 		html {
 			scroll-behavior: smooth;
