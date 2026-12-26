@@ -1,15 +1,9 @@
 @layer base {
+	:root,
 	[data-rounding="soft"] {
 		--ui-radius-sm: 8px;
 		--ui-radius-base: 12px;
 		--ui-radius-lg: 14px;
-	}
-
-	:root,
-	[data-rounding="medium"] {
-		--ui-radius-sm: 12px;
-		--ui-radius-base: 16px;
-		--ui-radius-lg: 20px;
 	}
 
 	[data-rounding="full"] {
@@ -27,10 +21,6 @@
 	body {
 		cursor: default;
 		line-height: 1;
-	}
-
-	:focus-visible {
-		/* outline: none; */
 	}
 
 	img {

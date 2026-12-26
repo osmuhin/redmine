@@ -46,7 +46,7 @@ withDefaults(defineProps<UiGlassProps>(), {
 		padding: var(--ui-glass-border-thickness);
 		border-radius: inherit;
 		pointer-events: none;
-		--edge: color-mix(in srgb, var(--ui-glass-glare-color) clamp(0%, 5% * var(--glare-intensity), 100%), transparent);
+		--edge: color-mix(in srgb, var(--ui-glass-glare-color) clamp(0%, 2% * var(--glare-intensity), 100%), transparent);
 		--peak: color-mix(in srgb, var(--ui-glass-glare-color) clamp(0%, 24% * var(--glare-intensity), 100%), transparent);
 
 		background: linear-gradient(var(--glare-angle), var(--edge), var(--peak), var(--edge));

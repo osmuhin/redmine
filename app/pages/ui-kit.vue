@@ -1,5 +1,5 @@
 <template>
-	<main class="kit min-h-screen bg-canvas px-6 py-8 text-primary sm:px-4">
+	<main class="kit min-h-screen bg-canvas px-6 py-8 text-primary sm:px-4" :data-rounding="rounding">
 		<div class="mx-auto max-w-6xl">
 			<h1 class="mb-8 text-2xl font-semibold">
 				Redmine <span class="mx-2 text-muted">/</span> UI-kit
@@ -45,13 +45,15 @@
 							<KitGlass v-if="id === 'foundations'" />
 							<KitHeightAnimation v-if="id === 'foundations'" />
 
-							<KitClickable v-if="id === 'controls'" v-slot="{ press }">
+							<KitClickable v-model:rounding="rounding" v-if="id === 'controls'" v-slot="{ press }">
 								<KitMagnetic :press />
 								<KitButtons :press />
 								<KitCheckbox />
 								<KitSwitch />
 								<KitRadio />
 							</KitClickable>
+
+							<KitInput v-if="id === 'forms'" />
 						</div>
 
 						<p class="text-sm text-muted">К переносу — {{ pending }}</p>
@@ -70,11 +72,13 @@
 
 useHead({ title: 'UI-kit · Redmine', htmlAttrs: { lang: 'ru' } })
 
+const rounding = ref<'soft' | 'full'>('soft')
+
 const sections = [
 	{ id: 'foundations', title: 'Основа', pending: 'Прогресс' },
 	{ id: 'controls', title: 'Элементы управления', pending: 'Статус и приоритет, фильтры' },
 	{ id: 'issues', title: 'Задачи и навигация', pending: 'Наблюдатели, навигация, список задач, действия с задачей' },
-	{ id: 'forms', title: 'Формы и диалоги', pending: 'Поля ввода, список, календарь, поля задачи, модальное окно, комментарии' },
+	{ id: 'forms', title: 'Формы и диалоги', pending: 'Список, календарь, поля задачи, модальное окно, комментарии' },
 	{ id: 'time', title: 'Учёт времени', pending: 'Дневная цель, таймер, трудозатраты' }
 ]
 

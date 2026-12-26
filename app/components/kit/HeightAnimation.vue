@@ -22,18 +22,18 @@
 		</div>
 
 		<UiHeightAnimation class="mt-4 rounded-lg bg-card" id="height-example" :transition-duration="duration">
-			<Transition name="reveal">
+			<UiReveal>
 				<div class="p-4 text-sm leading-5" v-if="expanded">
 					<p class="font-semibold">Задача #128 · Обновить интерфейс</p>
 
-					<Transition name="reveal">
+					<UiReveal>
 						<div class="mt-3 space-y-2 border-t border-border pt-3 text-secondary" v-if="details">
 							<p>Проверить отображение кнопок на узких экранах и переходы между состояниями.</p>
 							<p>Срок · сегодня до 18:30</p>
 						</div>
-					</Transition>
+					</UiReveal>
 				</div>
-			</Transition>
+			</UiReveal>
 		</UiHeightAnimation>
 
 		<p class="mt-4 border-t border-border pt-4 text-sm text-muted">Следующая задача · Проверить форму комментария</p>
@@ -47,25 +47,3 @@ const details = ref(false)
 const duration = ref(250)
 
 </script>
-
-<style scoped>
-
-@media (prefers-reduced-motion: no-preference) {
-	.reveal-enter-active,
-	.reveal-leave-active {
-		transition: opacity var(--height-duration) ease, translate var(--height-duration) ease;
-	}
-
-	.reveal-enter-active {
-		transition-delay: calc(.5 * var(--height-duration));
-		transition-duration: min(200ms, var(--height-duration));
-	}
-
-	.reveal-enter-from,
-	.reveal-leave-to {
-		opacity: 0;
-		translate: 0 -6px;
-	}
-}
-
-</style>

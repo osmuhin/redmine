@@ -1,5 +1,5 @@
 <template>
-	<div class="contents" :data-rounding="rounding">
+	<div class="contents">
 		<article class="col-span-full grid scroll-mt-6 grid-cols-2 gap-x-8 rounded-xl border border-border bg-panel p-5 lg:grid-cols-1" id="clickable">
 			<h3 class="col-span-full mb-5 flex items-center justify-between font-semibold">
 				Нажатие
@@ -58,8 +58,9 @@
 
 const depth = ref(5)
 const duration = ref(200)
-const profiles = { soft: 'Слабое', medium: 'Среднее', full: 'Максимальное' }
-const rounding = ref<keyof typeof profiles>('medium')
+const profiles = { soft: 'Слабое', full: 'Полностью круглое' }
+
+const rounding = defineModel<keyof typeof profiles>('rounding', { required: true })
 
 const press = computed(() => ({ intensity: (100 - depth.value) / 100, duration: duration.value }))
 
