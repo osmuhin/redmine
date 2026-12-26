@@ -37,7 +37,7 @@
 								<p class="text-2xl font-semibold">Задача #128 · Redmine</p>
 								<p class="mt-2">Проверить интерфейс <em>до 18:30</em></p>
 
-								<UiGlass class="mt-5 inline-block rounded-full bg-accent-soft px-4 py-2 text-sm text-link" tag="span" :glare-breakpoints="[50, 0, 25]">
+								<UiGlass class="mt-5 inline-block rounded-full bg-accent-soft px-4 py-2 text-sm text-link" tag="span">
 									На проверке
 								</UiGlass>
 							</article>

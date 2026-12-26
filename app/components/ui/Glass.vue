@@ -1,5 +1,12 @@
 <template>
-	<component class="ui-glass" :is="tag" :style="glassStyle">
+	<component
+		class="ui-glass"
+		:is="tag"
+		:style="{
+			'--glare-angle': glareAngle == null ? undefined : glareAngle + 'deg',
+			'--glare-intensity': glareIntensity
+		}"
+	>
 		<slot />
 	</component>
 </template>
@@ -10,24 +17,10 @@ export interface UiGlassProps {
 	tag?: string
 	glareAngle?: number
 	glareIntensity?: number
-	glareBreakpoints?: [number, number, number]
 }
 
-const props = withDefaults(defineProps<UiGlassProps>(), {
-	tag: 'div',
-	glareAngle: 10,
-	glareIntensity: 1,
-	glareBreakpoints: () => [5, 24, 5]
-})
-
-const glassStyle = computed(() => {
-	const stops = props.glareBreakpoints.map(value => {
-		const alpha = Math.min(100, Math.max(0, value * props.glareIntensity))
-
-		return `color-mix(in srgb, var(--ui-glass-glare-color) ${alpha}%, transparent)`
-	})
-
-	return { '--glass-gradient': `linear-gradient(${props.glareAngle}deg, ${stops.join(', ')})` }
+withDefaults(defineProps<UiGlassProps>(), {
+	tag: 'div'
 })
 
 </script>
@@ -36,6 +29,8 @@ const glassStyle = computed(() => {
 
 @layer components {
 	.ui-glass {
+		--glare-angle: 10deg;
+		--glare-intensity: 1;
 		--ui-glass-glare-color: var(--color-white);
 		--ui-glass-border-thickness: 1px;
 
@@ -49,7 +44,10 @@ const glassStyle = computed(() => {
 		padding: var(--ui-glass-border-thickness);
 		border-radius: inherit;
 		pointer-events: none;
-		background: var(--glass-gradient);
+		--edge: color-mix(in srgb, var(--ui-glass-glare-color) clamp(0%, 5% * var(--glare-intensity), 100%), transparent);
+		--peak: color-mix(in srgb, var(--ui-glass-glare-color) clamp(0%, 24% * var(--glare-intensity), 100%), transparent);
+
+		background: linear-gradient(var(--glare-angle), var(--edge), var(--peak), var(--edge));
 		mask: linear-gradient(black 0 0) content-box, linear-gradient(black 0 0);
 		mask-composite: exclude;
 	}
