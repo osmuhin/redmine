@@ -43,6 +43,7 @@
 							</article>
 
 							<KitGlass v-if="id === 'foundations'" />
+							<KitHeightAnimation v-if="id === 'foundations'" />
 
 							<KitClickable v-if="id === 'controls'" v-slot="{ press }">
 								<KitMagnetic :press />
