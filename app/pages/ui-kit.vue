@@ -7,14 +7,14 @@
 
 			<div class="grid grid-cols-[14rem_minmax(0,1fr)] gap-8 md:grid-cols-1">
 				<nav class="sticky top-6 flex flex-col self-start md:static md:flex-row md:flex-wrap" aria-label="Разделы">
-					<a
+					<NuxtLink
 						class="rounded-lg px-3 py-2 text-sm text-secondary hover:bg-accent-soft hover:text-link"
 						v-for="{ id, title } in sections"
 						:key="id"
-						:href="'#' + id"
+						:to="{ hash: '#' + id }"
 					>
 						{{ title }}
-					</a>
+					</NuxtLink>
 				</nav>
 
 				<div class="kit-content space-y-8">
@@ -32,11 +32,18 @@
 						<div class="kit-grid grid grid-cols-2 gap-4 text-primary lg:grid-cols-1">
 							<KitPalette v-if="id === 'foundations'" />
 
-							<article class="col-span-full rounded-xl border border-border bg-panel p-5" v-if="id === 'foundations'">
+							<article class="rounded-xl border border-border bg-panel p-5" v-if="id === 'foundations'">
 								<h3 class="mb-3 text-sm text-muted">Inter · кириллица и латиница</h3>
 								<p class="text-2xl font-semibold">Задача #128 · Redmine</p>
 								<p class="mt-2">Проверить интерфейс <em>до 18:30</em></p>
+
+								<UiGlass class="mt-5 inline-block rounded-full bg-accent-soft px-4 py-2 text-sm text-link" tag="span" :glare-breakpoints="[50, 0, 25]">
+									На проверке
+								</UiGlass>
 							</article>
+
+							<KitGlass v-if="id === 'foundations'" />
+							<KitClickable v-if="id === 'controls'" />
 						</div>
 
 						<p class="text-sm text-muted">К переносу — {{ pending }}</p>
@@ -56,7 +63,7 @@
 useHead({ title: 'UI-kit · Redmine', htmlAttrs: { lang: 'ru' } })
 
 const sections = [
-	{ id: 'foundations', title: 'Основа', pending: 'Типографика, блик по краю, прогресс' },
+	{ id: 'foundations', title: 'Основа', pending: 'Прогресс' },
 	{ id: 'controls', title: 'Элементы управления', pending: 'Кнопки, выбор, статус и приоритет, фильтры' },
 	{ id: 'issues', title: 'Задачи и навигация', pending: 'Наблюдатели, навигация, список задач, действия с задачей' },
 	{ id: 'forms', title: 'Формы и диалоги', pending: 'Поля ввода, список, календарь, поля задачи, модальное окно, комментарии' },
