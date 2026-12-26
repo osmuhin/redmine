@@ -45,6 +45,7 @@
 							<KitGlass v-if="id === 'foundations'" />
 
 							<KitClickable v-if="id === 'controls'" v-slot="{ press }">
+								<KitMagnetic :press />
 								<KitButtons :press />
 							</KitClickable>
 						</div>
