@@ -49,6 +49,7 @@
 								<KitMagnetic :press />
 								<KitButtons :press />
 								<KitCheckbox />
+								<KitSwitch />
 							</KitClickable>
 						</div>
 
@@ -70,7 +71,7 @@ useHead({ title: 'UI-kit · Redmine', htmlAttrs: { lang: 'ru' } })
 
 const sections = [
 	{ id: 'foundations', title: 'Основа', pending: 'Прогресс' },
-	{ id: 'controls', title: 'Элементы управления', pending: 'Переключатели, статус и приоритет, фильтры' },
+	{ id: 'controls', title: 'Элементы управления', pending: 'Радиокнопки, статус и приоритет, фильтры' },
 	{ id: 'issues', title: 'Задачи и навигация', pending: 'Наблюдатели, навигация, список задач, действия с задачей' },
 	{ id: 'forms', title: 'Формы и диалоги', pending: 'Поля ввода, список, календарь, поля задачи, модальное окно, комментарии' },
 	{ id: 'time', title: 'Учёт времени', pending: 'Дневная цель, таймер, трудозатраты' }
