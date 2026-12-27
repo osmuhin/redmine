@@ -21,7 +21,7 @@
 
 		<div class="mt-5 flex items-center gap-3">
 			<UiButton size="sm" variant="text" @click="value = 0">0%</UiButton>
-			<input class="min-w-0 flex-1 accent-accent" v-model.number="value" type="range" min="0" max="100" aria-label="Изменить прогресс" />
+			<UiSlider class="flex-1" v-model="value" min="0" max="100" aria-label="Изменить прогресс" />
 			<UiButton size="sm" variant="text" @click="value = 100">100%</UiButton>
 		</div>
 	</article>

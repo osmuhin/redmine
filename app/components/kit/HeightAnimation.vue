@@ -16,7 +16,7 @@
 
 			<label class="ml-auto flex items-center gap-3 text-sm text-secondary sm:ml-0 sm:w-full">
 				Длительность
-				<input class="w-32 min-w-0 flex-1 accent-accent" v-model.number="duration" type="range" min="0" max="1000" step="10" />
+				<UiSlider class="w-32 flex-1" v-model="duration" min="0" max="1000" step="10" />
 				<span class="w-16 shrink-0 text-right tabular-nums">{{ duration }} мс</span>
 			</label>
 		</div>

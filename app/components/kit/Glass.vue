@@ -12,13 +12,13 @@
 
 		<label class="mt-5 grid grid-cols-[7rem_1fr_3rem] items-center gap-2 text-sm text-secondary">
 			Угол
-			<input class="w-full min-w-0 accent-accent" v-model.number="angle" type="range" min="0" max="360" />
+			<UiSlider v-model="angle" min="0" max="360" />
 			<span class="text-right tabular-nums">{{ angle }}°</span>
 		</label>
 
 		<label class="mt-3 grid grid-cols-[7rem_1fr_3rem] items-center gap-2 text-sm text-secondary">
 			Интенсивность
-			<input class="w-full min-w-0 accent-accent" v-model.number="intensity" type="range" min="0" max="4" step="0.1" />
+			<UiSlider v-model="intensity" min="0" max="4" step="0.1" />
 			<span class="text-right tabular-nums">×{{ intensity }}</span>
 		</label>
 	</article>

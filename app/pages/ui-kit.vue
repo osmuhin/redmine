@@ -6,16 +6,7 @@
 			</h1>
 
 			<div class="grid grid-cols-[14rem_minmax(0,1fr)] gap-8 md:grid-cols-1">
-				<nav class="sticky top-6 flex flex-col self-start md:static md:flex-row md:flex-wrap" aria-label="Разделы">
-					<NuxtLink
-						class="rounded-lg px-3 py-2 text-sm text-secondary hover:bg-accent-soft hover:text-link"
-						v-for="{ id, title } in sections"
-						:key="id"
-						:to="{ hash: '#' + id }"
-					>
-						{{ title }}
-					</NuxtLink>
-				</nav>
+				<KitNavigation :sections="sections" />
 
 				<div class="kit-content space-y-8">
 					<section
@@ -32,7 +23,7 @@
 						<div class="kit-grid grid grid-cols-2 gap-4 text-primary lg:grid-cols-1">
 							<KitPalette v-if="id === 'foundations'" />
 
-							<article class="rounded-xl border border-border bg-panel p-5" v-if="id === 'foundations'">
+							<article class="scroll-mt-6 rounded-xl border border-border bg-panel p-5" id="typography" v-if="id === 'foundations'">
 								<h3 class="mb-3 text-sm text-muted">Inter · кириллица и латиница</h3>
 								<p class="text-2xl font-semibold">Задача #128 · Redmine</p>
 								<p class="mt-2">Проверить интерфейс <em>до 18:30</em></p>
@@ -46,6 +37,7 @@
 							<KitProgress v-if="id === 'foundations'" />
 							<KitSpinner v-if="id === 'foundations'" />
 							<KitBadges v-if="id === 'foundations'" />
+							<KitAvatars v-if="id === 'foundations'" />
 							<KitHeightAnimation v-if="id === 'foundations'" />
 
 							<KitClickable v-model:rounding="rounding" v-if="id === 'controls'" v-slot="{ press }">
@@ -54,6 +46,7 @@
 								<KitCheckbox />
 								<KitSwitch />
 								<KitRadio />
+								<KitSegments />
 							</KitClickable>
 
 							<KitInput v-if="id === 'forms'" />
@@ -80,11 +73,44 @@ useHead({ title: 'UI-kit · Redmine', htmlAttrs: { lang: 'ru' } })
 
 const rounding = ref<'soft' | 'full'>('soft')
 
-const sections = [
-	{ id: 'foundations', title: 'Основа' },
-	{ id: 'controls', title: 'Элементы управления', pending: 'Статус и приоритет, фильтры' },
+const sections: { id: string; title: string; pending?: string; links?: Record<string, string> }[] = [
+	{
+		id: 'foundations',
+		title: 'Основа',
+		links: {
+			palette: 'Палитра',
+			typography: 'Типографика',
+			glass: 'UiGlass',
+			progress: 'UiProgress',
+			spinner: 'UiSpinner',
+			badges: 'UiBadge',
+			avatar: 'UiAvatar',
+			skeleton: 'UiSkeleton',
+			'height-animation': 'UiHeightAnimation'
+		}
+	},
+	{
+		id: 'controls',
+		title: 'Элементы управления',
+		pending: 'Статус и приоритет, фильтры',
+		links: {
+			clickable: 'UiClickable',
+			magnetic: 'UiMagnetic',
+			buttons: 'UiButton',
+			checkbox: 'UiCheckbox',
+			switch: 'UiSwitch',
+			radio: 'UiRadio',
+			segments: 'UiSegmentedControl',
+			slider: 'UiSlider'
+		}
+	},
 	{ id: 'issues', title: 'Задачи и навигация', pending: 'Наблюдатели, навигация, список задач, действия с задачей' },
-	{ id: 'forms', title: 'Формы и диалоги', pending: 'Поля задачи, комментарии' },
+	{
+		id: 'forms',
+		title: 'Формы и диалоги',
+		pending: 'Поля задачи, комментарии',
+		links: { input: 'UiInput', select: 'UiSelect', calendar: 'UiDatePicker', modal: 'UiModal' }
+	},
 	{ id: 'time', title: 'Учёт времени', pending: 'Дневная цель, таймер, трудозатраты' }
 ]
 
