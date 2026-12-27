@@ -194,8 +194,8 @@ function clear() {
 	close()
 }
 
-watch(() => props.disabled, disabled => {
-	if (disabled && open.value) close()
+watch([() => props.disabled, () => props.time], () => {
+	if (open.value) close()
 })
 
 </script>

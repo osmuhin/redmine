@@ -32,6 +32,12 @@ const model = defineModel<T>({ required: true })
 
 const active = computed(() => props.items.find(item => item.value === model.value && !item.disabled) ?? props.items.find(item => !item.disabled))
 
+watchEffect(() => {
+	const tab = active.value
+
+	if (tab && tab.value !== model.value) model.value = tab.value
+})
+
 const viewport = useTemplateRef('viewport')
 
 function revealActive() {

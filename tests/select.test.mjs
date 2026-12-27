@@ -88,3 +88,12 @@ test('search ranks across groups and clearing restores the original sections', (
 	query.value = ' '
 	assert.deepEqual(groups.value, source)
 })
+
+test('a group with its own id still exposes its children as selectable options', () => {
+	const source = [{ id: 'team', label: 'Команда', options: people }]
+	const { selected, items, groups } = useSelectOptions(() => source, ref(0))
+
+	assert.equal(selected.value, people[0])
+	assert.deepEqual(items.value, people)
+	assert.deepEqual(groups.value, source)
+})

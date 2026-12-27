@@ -7,6 +7,7 @@ export interface SelectOption {
 }
 
 interface SelectGroup<T> {
+	id?: string | number
 	/** Без заголовка между соседними группами остаётся только разделитель. */
 	label?: string
 	options: readonly T[]
@@ -15,7 +16,9 @@ interface SelectGroup<T> {
 export type SelectOptions<T> = readonly SelectGroup<T>[] | readonly T[]
 
 function isGrouped<T extends SelectOption>(options: SelectOptions<T>): options is readonly SelectGroup<T>[] {
-	return !!options[0] && !('id' in options[0])
+	const first = options[0]
+
+	return !!first && 'options' in first && Array.isArray(first.options)
 }
 
 /**

@@ -1,12 +1,14 @@
 import { computed, shallowRef, type Ref } from 'vue'
-import { getLocalTimeZone, parseDate, parseDateTime, Time, toCalendarDate, toCalendarDateTime, today, toTime, type CalendarDate } from '@internationalized/date'
+import { getLocalTimeZone, parseDateTime, Time, toCalendarDate, toCalendarDateTime, today, toTime, type CalendarDate } from '@internationalized/date'
 
 /** Reka работает с календарными датами, а наружу отдаём локальную ISO-строку без часового пояса. */
 export function useDatePicker(model: Ref<string | null>, withTime: () => boolean) {
 	const date = computed(() => {
 		if (!model.value) return null
 
-		return withTime() ? parseDateTime(model.value) : parseDate(model.value)
+		const value = parseDateTime(model.value)
+
+		return withTime() ? value : toCalendarDate(value)
 	})
 
 	const currentDay = shallowRef<CalendarDate>()

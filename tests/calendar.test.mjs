@@ -47,3 +47,29 @@ test('an empty deadline starts at local midnight and requires a complete time', 
 	picker.commit()
 	assert.equal(model.value, picker.currentDay.value.toString() + 'T19:05:00')
 })
+
+test('changing time mode preserves the model until confirmation', () => {
+	const model = ref('2024-02-29T14:30:00')
+	const time = ref(true)
+	const picker = useDatePicker(model, () => time.value)
+
+	assert.equal(picker.date.value.toString(), model.value)
+	time.value = false
+	assert.equal(picker.date.value.toString(), '2024-02-29')
+	assert.equal(model.value, '2024-02-29T14:30:00')
+
+	time.value = true
+	picker.begin()
+	assert.equal(picker.clock.value.toString(), '14:30:00')
+
+	time.value = false
+	picker.begin()
+	picker.commit()
+	assert.equal(model.value, '2024-02-29')
+
+	time.value = true
+	picker.begin()
+	assert.equal(picker.clock.value.toString(), '00:00:00')
+	picker.commit()
+	assert.equal(model.value, '2024-02-29T00:00:00')
+})
