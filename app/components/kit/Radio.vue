@@ -26,15 +26,13 @@
 					name="recipient"
 					:value
 					required
-					:aria-invalid="!recipient"
-					:aria-describedby="!recipient ? 'recipient-error' : undefined"
+					:aria-invalid="!!recipientError"
+					:aria-describedby="recipientError ? errorId : undefined"
 				>
 					{{ label }}
 				</UiRadio>
 
-				<UiHeightAnimation>
-					<p class="mt-2 text-xs leading-4 text-danger" id="recipient-error" v-if="!recipient">Выберите получателя</p>
-				</UiHeightAnimation>
+				<UiValidationError :id="errorId" :error="recipientError" />
 
 				<UiButton class="mt-2" size="sm" variant="text" :disabled="!recipient" @click="recipient = null">Сбросить выбор</UiButton>
 			</fieldset>
@@ -59,5 +57,8 @@ const recipients = {
 
 const priority = ref(2)
 const recipient = ref<keyof typeof recipients | null>(null)
+const errorId = useId()
+
+const recipientError = computed(() => recipient.value ? undefined : 'Выберите получателя')
 
 </script>

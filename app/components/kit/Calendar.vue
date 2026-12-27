@@ -14,7 +14,7 @@
 			</div>
 
 			<div>
-				<UiDatePicker v-model="deadline" label="Срок выполнения" name="due_date" :disabled="locked" time />
+				<UiDatePicker v-model="deadline" label="Срок выполнения" name="due_date" :disabled="locked" time :error="deadline ? undefined : 'Укажите срок выполнения'" />
 				<code class="mt-1.5 block text-xs text-muted">{{ deadline || 'null' }}</code>
 			</div>
 		</div>

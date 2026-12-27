@@ -1,8 +1,8 @@
 <template>
 	<div class="ui-input" :class="props.class">
-		<label v-if="label" :for="fieldId">{{ label }}</label>
+		<label v-if="label" :for="fieldAttrs.id">{{ label }}</label>
 
-		<UiGlass class="ui-input__box" :glare-angle="7">
+		<UiGlass class="ui-field ui-input__box" :glare-angle="7">
 			<div class="ui-input__before" ref="before">
 				<slot name="before" />
 			</div>
@@ -24,17 +24,14 @@
 			</div>
 		</UiGlass>
 
-		<UiHeightAnimation>
-			<UiReveal>
-				<p class="mt-1.5 text-xs leading-4 text-danger" v-if="error" :id="errorId" role="alert">{{ error }}</p>
-			</UiReveal>
-		</UiHeightAnimation>
+		<UiValidationError :id="errorId" :error />
 	</div>
 </template>
 
 <script setup lang="ts">
 
-import type { ClassValue, InputHTMLAttributes } from 'vue'
+import type { AriaAttributes, ClassValue } from 'vue'
+import { useFieldAttrs } from '~/composables/ui/useFieldAttrs'
 
 defineOptions({ inheritAttrs: false })
 
@@ -42,11 +39,11 @@ const props = defineProps<{
 	class?: ClassValue
 	id?: string
 	label?: string
-	error?: string
 	multiline?: boolean
 	minHeight?: number | string
 	maxHeight?: number | string
-	ariaInvalid?: InputHTMLAttributes['aria-invalid']
+	error?: string
+	ariaInvalid?: AriaAttributes['aria-invalid']
 	ariaDescribedby?: string
 }>()
 
@@ -55,7 +52,7 @@ const model = defineModel<string | number | null>()
 const control = useTemplateRef<HTMLInputElement | HTMLTextAreaElement>('control')
 const before = useTemplateRef('before')
 const after = useTemplateRef('after')
-const uid = useId()
+const { fieldAttrs, errorId } = useFieldAttrs(props)
 
 function cssSize(value?: number | string) {
 	return typeof value === 'number' ? value + 'px' : value
@@ -113,15 +110,6 @@ onMounted(() => {
 
 onBeforeUnmount(() => observer?.disconnect())
 
-const fieldId = computed(() => props.id ?? uid)
-const errorId = computed(() => fieldId.value + '-error')
-
-const fieldAttrs = computed(() => ({
-	id: fieldId.value,
-	'aria-invalid': props.error ? 'true' as const : props.ariaInvalid,
-	'aria-describedby': [props.ariaDescribedby, props.error && errorId.value].filter(Boolean).join(' ') || undefined
-}))
-
 defineExpose({ focus: () => control.value?.focus() })
 
 </script>
@@ -143,14 +131,8 @@ defineExpose({ focus: () => control.value?.focus() })
 	}
 
 	.ui-input__box {
-		--ui-input-focus-color: var(--color-accent);
-		--ui-input-focus-ring: var(--color-accent-soft);
-
 		display: grid;
 		align-items: center;
-		border-radius: var(--ui-radius-base);
-		background-color: var(--color-input);
-		box-shadow: inset 0 0 0 1px var(--color-border);
 		color: var(--color-secondary);
 		font-size: 14px;
 		line-height: 20px;
@@ -228,23 +210,6 @@ defineExpose({ focus: () => control.value?.focus() })
 			min-height: 100px;
 		}
 
-		&:has(> [aria-invalid="true"]) {
-			--ui-input-focus-color: var(--color-danger);
-			--ui-input-focus-ring: color-mix(in srgb, var(--color-danger) 50%, var(--color-panel));
-			--ui-glass-glare-color: var(--color-danger);
-
-			box-shadow: inset 0 0 0 1px var(--color-danger);
-		}
-
-		&:focus-within {
-			box-shadow: inset 0 0 0 1px var(--ui-input-focus-color), 0 0 0 3px var(--ui-input-focus-ring);
-
-			@media (forced-colors: active) {
-				outline: 2px solid Highlight;
-				outline-offset: 2px;
-			}
-		}
-
 		&:has(> :is(input, textarea):disabled) {
 			opacity: 0.45;
 			cursor: not-allowed;
@@ -252,10 +217,6 @@ defineExpose({ focus: () => control.value?.focus() })
 			& > :disabled {
 				cursor: inherit;
 			}
-		}
-
-		@media (prefers-reduced-motion: no-preference) {
-			transition: box-shadow 150ms ease;
 		}
 	}
 }

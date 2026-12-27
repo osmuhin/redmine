@@ -13,7 +13,7 @@
 				<UiCheckbox :model-value="false" disabled>Недоступно</UiCheckbox>
 				<UiCheckbox :model-value="true" disabled>Включено администратором</UiCheckbox>
 
-				<UiCheckbox v-model="confirmed" :error="confirmed ? '' : 'Подтвердите проверку перед закрытием'">
+				<UiCheckbox v-model="confirmed" :error="confirmed ? undefined : 'Подтвердите проверку перед закрытием'">
 					Результат проверен
 				</UiCheckbox>
 			</div>

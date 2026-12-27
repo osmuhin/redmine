@@ -24,7 +24,7 @@
 				<template #after>%</template>
 			</UiInput>
 
-			<UiInput v-model="assignee" label="Исполнитель" placeholder="Имя пользователя" required :error="assignee.trim() ? '' : 'Укажите исполнителя'" />
+			<UiInput v-model="assignee" label="Исполнитель" placeholder="Имя пользователя" required :error="assignee.trim() ? undefined : 'Укажите исполнителя'" />
 
 			<UiInput label="Проект" model-value="Redmine" readonly />
 			<UiInput label="Версия" model-value="Не назначена" disabled />
@@ -48,9 +48,9 @@ const comment = ref('')
 const searchField = useTemplateRef('searchField')
 
 const progressError = computed(() => {
-	if (progress.value === '') return ''
+	if (progress.value === '') return
 
-	return progress.value < 0 || progress.value > 100 ? 'Введите число от 0 до 100' : ''
+	if (progress.value < 0 || progress.value > 100) return 'Введите число от 0 до 100'
 })
 
 function clearSearch() {

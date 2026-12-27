@@ -1,11 +1,10 @@
 <template>
 	<div class="ui-select ui-popover-anchor" :class="props.class">
-		<label :for="fieldId">{{ label }}</label>
+		<label :for="fieldAttrs.id">{{ label }}</label>
 
-		<UiGlass class="ui-select__box" :glare-angle="7">
+		<UiGlass class="ui-field ui-select__box" :glare-angle="7">
 			<button
-				v-bind="$attrs"
-				:id="fieldId"
+				v-bind="{ ...$attrs, ...fieldAttrs }"
 				ref="trigger"
 				type="button"
 				role="combobox"
@@ -14,8 +13,6 @@
 				:aria-expanded="open"
 				:aria-controls="listId"
 				:aria-activedescendant="searchable ? undefined : activeId"
-				:aria-invalid="error ? true : ariaInvalid"
-				:aria-describedby="describedBy"
 				@keydown="onKeydown"
 			>
 				<slot v-if="selected" name="selected" :option="selected">
@@ -87,17 +84,14 @@
 			<p class="p-3 text-muted" v-if="!groups.length" role="status">Ничего не найдено</p>
 		</UiPopover>
 
-		<UiHeightAnimation>
-			<UiReveal>
-				<p class="mt-1.5 text-xs leading-4 text-danger" v-if="error" :id="fieldId + '-error'" role="alert">{{ error }}</p>
-			</UiReveal>
-		</UiHeightAnimation>
+		<UiValidationError :id="errorId" :error />
 	</div>
 </template>
 
 <script setup lang="ts" generic="Option extends SelectOption">
 
-import type { ButtonHTMLAttributes, ClassValue } from 'vue'
+import type { AriaAttributes, ClassValue } from 'vue'
+import { useFieldAttrs } from '~/composables/ui/useFieldAttrs'
 import type { SelectOption, SelectOptions } from '~/composables/ui/useSelectOptions'
 import { useSelectMenu } from '~/composables/ui/useSelectMenu'
 
@@ -115,7 +109,7 @@ const props = withDefaults(defineProps<{
 	placeholder?: string
 	searchLabel?: string
 	error?: string
-	ariaInvalid?: ButtonHTMLAttributes['aria-invalid']
+	ariaInvalid?: AriaAttributes['aria-invalid']
 	ariaDescribedby?: string
 }>(), {
 	placeholder: 'Не выбрано',
@@ -124,11 +118,9 @@ const props = withDefaults(defineProps<{
 
 const model = defineModel<Option['id'] | null>({ required: true })
 
+const { fieldAttrs, errorId } = useFieldAttrs(props)
+
 const uid = useId()
-
-const fieldId = computed(() => props.id ?? uid)
-const describedBy = computed(() => [props.ariaDescribedby, props.error && fieldId.value + '-error'].filter(Boolean).join(' ') || undefined)
-
 const panelId = uid + '-panel'
 const listId = uid + '-list'
 
@@ -164,13 +156,6 @@ const { open, query, selected, groups, active, activeId, optionId, highlight, ch
 	}
 
 	.ui-select__box {
-		--ui-select-focus-color: var(--color-accent);
-		--ui-select-focus-ring: var(--color-accent-soft);
-
-		border-radius: var(--ui-radius-base);
-		background: var(--color-input);
-		box-shadow: inset 0 0 0 1px var(--color-border);
-
 		& > [role="combobox"] {
 			display: flex;
 			align-items: center;
@@ -195,27 +180,6 @@ const { open, query, selected, groups, active, activeId, optionId, highlight, ch
 
 		& > :disabled {
 			cursor: not-allowed;
-		}
-
-		&:has([aria-invalid="true"]) {
-			--ui-select-focus-color: var(--color-danger);
-			--ui-select-focus-ring: color-mix(in srgb, var(--color-danger) 50%, var(--color-panel));
-			--ui-glass-glare-color: var(--color-danger);
-
-			box-shadow: inset 0 0 0 1px var(--color-danger);
-		}
-
-		&:has(> [role="combobox"]:is(:focus, [aria-expanded="true"])) {
-			box-shadow: inset 0 0 0 1px var(--ui-select-focus-color), 0 0 0 3px var(--ui-select-focus-ring);
-
-			@media (forced-colors: active) {
-				outline: 2px solid Highlight;
-				outline-offset: 2px;
-			}
-		}
-
-		@media (prefers-reduced-motion: no-preference) {
-			transition: box-shadow 150ms ease;
 		}
 
 		& .iconify {

@@ -18,7 +18,7 @@
 				</template>
 			</UiSelect>
 
-			<UiSelect v-model="priority" label="Приоритет" :options="priorities" clearable :error="priority === null ? 'Укажите приоритет' : ''">
+			<UiSelect v-model="priority" label="Приоритет" :options="priorities" clearable :error="priority === null ? 'Укажите приоритет' : undefined">
 				<template #option="{ option }">
 					<span class="size-2 rounded-full" :class="option.color" aria-hidden="true" />
 					{{ option.label }}

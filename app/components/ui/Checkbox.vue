@@ -2,13 +2,11 @@
 	<div class="ui-checkbox" :class="props.class">
 		<label>
 			<input
-				v-bind="$attrs"
+				v-bind="{ ...$attrs, ...fieldAttrs }"
 				v-model="model"
 				type="checkbox"
 				:disabled
 				:indeterminate.prop="indeterminate"
-				:aria-invalid="error ? 'true' : ariaInvalid"
-				:aria-describedby="describedBy"
 			/>
 
 			<UiGlass class="ui-checkbox__box" tag="span" aria-hidden="true">
@@ -21,32 +19,30 @@
 			<span v-if="$slots.default"><slot /></span>
 		</label>
 
-		<UiHeightAnimation v-if="error !== undefined">
-			<p class="mt-1 text-xs leading-4 text-danger" v-if="error" :id="errorId" role="alert">{{ error }}</p>
-		</UiHeightAnimation>
+		<UiValidationError :id="errorId" :error />
 	</div>
 </template>
 
 <script setup lang="ts">
 
-import type { ClassValue, InputHTMLAttributes } from 'vue'
+import type { AriaAttributes, ClassValue } from 'vue'
+import { useFieldAttrs } from '~/composables/ui/useFieldAttrs'
 
 defineOptions({ inheritAttrs: false })
 
 const props = defineProps<{
 	class?: ClassValue
+	id?: string
 	disabled?: boolean
 	indeterminate?: boolean
 	error?: string
-	ariaInvalid?: InputHTMLAttributes['aria-invalid']
+	ariaInvalid?: AriaAttributes['aria-invalid']
 	ariaDescribedby?: string
 }>()
 
 const model = defineModel<boolean | (string | number | boolean)[]>({ required: true })
 
-const errorId = useId()
-
-const describedBy = computed(() => [props.ariaDescribedby, props.error && errorId].filter(Boolean).join(' ') || undefined)
+const { fieldAttrs, errorId } = useFieldAttrs(props)
 
 </script>
 

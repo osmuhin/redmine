@@ -3,7 +3,7 @@
 		<p class="mb-1.5 text-[13px] leading-[18px] font-medium" :id="labelId">{{ label }}</p>
 
 		<UiGlass
-			class="ui-date-picker__field"
+			class="ui-field ui-date-picker__field"
 			:glare-angle="7"
 			:inert="disabled"
 			@keydown.capture.alt.down.stop.prevent="trigger?.click()"
@@ -11,12 +11,12 @@
 			<DateFieldRoot
 				class="ui-date-picker__segments"
 				v-slot="{ segments }"
+				v-bind="fieldAttrs"
 				:model-value="date"
 				:granularity="time ? 'minute' : 'day'"
 				:hour-cycle="24"
 				:disabled
 				:name
-				:id
 				locale="ru-RU"
 				:aria-labelledby="labelId"
 				@update:model-value="model = $event?.toString() ?? null"
@@ -132,14 +132,18 @@
 				</footer>
 			</template>
 		</UiPopover>
+
+		<UiValidationError :id="errorId" :error />
 	</div>
 </template>
 
 <script setup lang="ts">
 
+import type { AriaAttributes } from 'vue'
 import { getLocalTimeZone, Time, toCalendarDate, type DateValue } from '@internationalized/date'
 import { CalendarCell, CalendarCellTrigger, CalendarGrid, CalendarGridBody, CalendarGridHead, CalendarGridRow, CalendarHeadCell, CalendarHeading, CalendarNext, CalendarPrev, CalendarRoot, DateFieldInput, DateFieldRoot, TimeFieldInput, TimeFieldRoot } from 'reka-ui'
 import { useDatePicker } from '~/composables/ui/useDatePicker'
+import { useFieldAttrs } from '~/composables/ui/useFieldAttrs'
 
 const props = defineProps<{
 	id?: string
@@ -147,11 +151,15 @@ const props = defineProps<{
 	label: string
 	disabled?: boolean
 	time?: boolean
+	error?: string
+	ariaInvalid?: AriaAttributes['aria-invalid']
+	ariaDescribedby?: string
 }>()
 
 const model = defineModel<string | null>({ required: true })
 
 const { date, currentDay, day, clock, begin, shift, commit } = useDatePicker(model, () => !!props.time)
+const { fieldAttrs, errorId } = useFieldAttrs(props)
 
 const labelId = useId()
 const panelId = labelId + '-calendar'
@@ -209,17 +217,10 @@ watch([() => props.disabled, () => props.time], () => {
 		height: 40px;
 		padding: 0 14px;
 		gap: 8px;
-		background: var(--color-input);
-		border-radius: var(--ui-radius-base);
-		box-shadow: inset 0 0 0 1px var(--color-border);
 		color: var(--color-secondary);
 		font-size: 14px;
 
 		&[inert] { opacity: .45; }
-
-		&:focus-within {
-			box-shadow: inset 0 0 0 1px var(--color-accent), 0 0 0 3px var(--color-accent-soft);
-		}
 
 		& button { cursor: pointer; }
 
