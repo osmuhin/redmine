@@ -43,6 +43,7 @@
 							</article>
 
 							<KitGlass v-if="id === 'foundations'" />
+							<KitProgress v-if="id === 'foundations'" />
 							<KitHeightAnimation v-if="id === 'foundations'" />
 
 							<KitClickable v-model:rounding="rounding" v-if="id === 'controls'" v-slot="{ press }">
@@ -59,7 +60,7 @@
 							<KitModal v-if="id === 'forms'" />
 						</div>
 
-						<p class="text-sm text-muted">К переносу — {{ pending }}</p>
+						<p class="text-sm text-muted" v-if="pending">К переносу — {{ pending }}</p>
 					</section>
 				</div>
 			</div>
@@ -78,7 +79,7 @@ useHead({ title: 'UI-kit · Redmine', htmlAttrs: { lang: 'ru' } })
 const rounding = ref<'soft' | 'full'>('soft')
 
 const sections = [
-	{ id: 'foundations', title: 'Основа', pending: 'Прогресс' },
+	{ id: 'foundations', title: 'Основа' },
 	{ id: 'controls', title: 'Элементы управления', pending: 'Статус и приоритет, фильтры' },
 	{ id: 'issues', title: 'Задачи и навигация', pending: 'Наблюдатели, навигация, список задач, действия с задачей' },
 	{ id: 'forms', title: 'Формы и диалоги', pending: 'Поля задачи, комментарии' },
