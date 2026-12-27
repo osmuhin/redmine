@@ -13,7 +13,7 @@
 			<slot />
 		</span>
 
-		<span class="absolute size-[1.25em] rounded-full border-2 border-current border-r-transparent motion-safe:animate-spin" v-if="loading" aria-hidden="true" />
+		<UiSpinner class="absolute size-[1.5em]" v-if="loading" aria-hidden="true" />
 	</UiGlass>
 </template>
 
