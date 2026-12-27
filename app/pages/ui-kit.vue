@@ -48,6 +48,7 @@
 								<KitRadio />
 								<KitSegments />
 								<KitTooltip />
+								<KitDropdown />
 							</KitClickable>
 
 							<KitInput v-if="id === 'forms'" />
@@ -103,7 +104,8 @@ const sections: { id: string; title: string; pending?: string; links?: Record<st
 			radio: 'UiRadio',
 			segments: 'UiSegmentedControl',
 			slider: 'UiSlider',
-			tooltip: 'UiTooltip'
+			tooltip: 'UiTooltip',
+			dropdown: 'UiDropdown'
 		}
 	},
 	{ id: 'issues', title: 'Задачи и навигация', pending: 'Наблюдатели, навигация, список задач, действия с задачей' },
