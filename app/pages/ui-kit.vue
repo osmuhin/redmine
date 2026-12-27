@@ -55,8 +55,6 @@
 								<KitRadio />
 							</KitClickable>
 
-							<KitBadges v-if="id === 'controls'" />
-
 							<KitInput v-if="id === 'forms'" />
 							<KitSelect v-if="id === 'forms'" />
 							<KitCalendar v-if="id === 'forms'" />
@@ -83,7 +81,7 @@ const rounding = ref<'soft' | 'full'>('soft')
 
 const sections = [
 	{ id: 'foundations', title: 'Основа' },
-	{ id: 'controls', title: 'Элементы управления', pending: 'Фильтры' },
+	{ id: 'controls', title: 'Элементы управления', pending: 'Статус и приоритет, фильтры' },
 	{ id: 'issues', title: 'Задачи и навигация', pending: 'Наблюдатели, навигация, список задач, действия с задачей' },
 	{ id: 'forms', title: 'Формы и диалоги', pending: 'Поля задачи, комментарии' },
 	{ id: 'time', title: 'Учёт времени', pending: 'Дневная цель, таймер, трудозатраты' }
