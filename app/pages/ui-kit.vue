@@ -47,6 +47,7 @@
 								<KitSwitch />
 								<KitRadio />
 								<KitSegments />
+								<KitTooltip />
 							</KitClickable>
 
 							<KitInput v-if="id === 'forms'" />
@@ -101,7 +102,8 @@ const sections: { id: string; title: string; pending?: string; links?: Record<st
 			switch: 'UiSwitch',
 			radio: 'UiRadio',
 			segments: 'UiSegmentedControl',
-			slider: 'UiSlider'
+			slider: 'UiSlider',
+			tooltip: 'UiTooltip'
 		}
 	},
 	{ id: 'issues', title: 'Задачи и навигация', pending: 'Наблюдатели, навигация, список задач, действия с задачей' },
