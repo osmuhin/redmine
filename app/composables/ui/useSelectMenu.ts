@@ -37,8 +37,12 @@ export function useSelectMenu<T extends SelectOption>(
 		if (key === 'ArrowDown' || key === 'ArrowUp') {
 			event.preventDefault()
 
-			if (open.value) move(key === 'ArrowDown' ? 1 : -1)
-			else trigger.value?.click()
+			if (open.value) {
+				move(key === 'ArrowDown' ? 1 : -1)
+				scrollToActive()
+			} else {
+				trigger.value?.click()
+			}
 
 			return
 		}
@@ -99,10 +103,14 @@ export function useSelectMenu<T extends SelectOption>(
 		if (disabled && open.value) close(false)
 	})
 
-	// После фильтрации тот же активный пункт может оказаться за пределами видимой области.
-	watch([activeId, items], ([id]) => {
+	function scrollToActive() {
+		const id = activeId.value
+
 		if (id) document.getElementById(id)?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
-	}, { flush: 'post' })
+	}
+
+	// Наведение меняет подсветку, но не должно двигать список под курсором.
+	watch([open, items, query], scrollToActive, { flush: 'post' })
 
 	return { open, query, selected, groups, active, activeId, optionId, highlight, choose, onToggle, onKeydown }
 }
