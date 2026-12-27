@@ -63,10 +63,11 @@ export function useSelectMenu<T extends SelectOption>(
 		}
 	}
 
-	function onToggle(shown: boolean) {
-		open.value = shown
+	// При открытии с клавиатуры beforetoggle может сработать до того, как поле примет фокус.
+	function onToggle(event: ToggleEvent) {
+		open.value = event.newState === 'open'
 
-		if (shown) resetSearch()
+		if (open.value) resetSearch()
 	}
 
 	function close(restoreFocus = true) {

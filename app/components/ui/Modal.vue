@@ -4,12 +4,11 @@
 		v-if="open || keepMounted"
 		ref="dialog"
 		:aria-labelledby="titleId"
-		:inert="!open"
 		closedby="any"
 		@cancel.prevent="open = false"
 		@close="onClose"
 	>
-		<UiGlass class="ui-modal__panel">
+		<UiGlass class="ui-modal__panel" :inert="!open">
 			<header class="flex items-center justify-between gap-3">
 				<h2 class="text-lg font-semibold text-primary" :id="titleId">{{ title }}</h2>
 				<UiButton class="shrink-0" variant="text" size="sm" icon="x-mark" aria-label="Закрыть" @click="open = false" />
@@ -28,6 +27,8 @@
 
 <script setup lang="ts">
 
+import { useModalStack } from '~/composables/ui/useModalStack'
+
 defineProps<{ title: string }>()
 
 const open = defineModel<boolean>({ required: true })
@@ -35,6 +36,8 @@ const open = defineModel<boolean>({ required: true })
 const titleId = useId()
 const dialog = useTemplateRef('dialog')
 const keepMounted = ref(false)
+
+useModalStack(dialog)
 
 function onClose() {
 	// Событие close может прийти уже после повторного открытия.
@@ -55,7 +58,9 @@ watchPostEffect(async () => {
 	}
 
 	// Оставляем диалог в верхнем слое до завершения перехода, чтобы фон не пропадал раньше окна.
-	await Promise.allSettled(element.getAnimations().map(animation => animation.finished))
+	const panel = element.querySelector('.ui-modal__panel')!
+
+	await Promise.allSettled(panel.getAnimations().map(animation => animation.finished))
 
 	if (open.value || element !== dialog.value) return
 
@@ -79,11 +84,9 @@ onBeforeUnmount(() => dialog.value?.close())
 		margin: auto;
 		width: min(var(--dialog-width, 488px), 100% - 32px);
 		max-height: calc(100dvh - 32px);
-		overflow: hidden;
-		border-radius: min(var(--ui-radius-lg), 24px);
-		background: var(--color-raised);
+		overflow: visible;
+		background: transparent;
 		color: var(--color-body);
-		box-shadow: 0 32px 80px #0009;
 
 		&::backdrop {
 			background: #060606ad;
@@ -92,26 +95,31 @@ onBeforeUnmount(() => dialog.value?.close())
 
 		@media (prefers-reduced-motion: no-preference) {
 			&[open] {
-				transition: opacity 250ms ease, scale 300ms cubic-bezier(.23, .13, .15, 1);
+				/* Масштабируем только панель, чтобы фиксированные уведомления оставались в углу экрана. */
+				& > .ui-modal__panel {
+					transition: opacity 250ms ease, scale 300ms cubic-bezier(.23, .13, .15, 1);
+				}
 
 				&::backdrop {
 					transition: opacity 300ms ease;
 				}
 
-				&[inert] {
+				& > .ui-modal__panel[inert] {
 					opacity: 0;
 					scale: .98;
 					transition: opacity 160ms ease, scale 160ms cubic-bezier(.22, .9, .32, 1.1);
 				}
 
-				&[inert]::backdrop {
+				&:has(> .ui-modal__panel[inert])::backdrop {
 					opacity: 0;
 					transition-duration: 160ms;
 				}
 
 				@starting-style {
-					opacity: 0;
-					scale: .85;
+					& > .ui-modal__panel {
+						opacity: 0;
+						scale: .85;
+					}
 
 					&::backdrop {
 						opacity: 0;
@@ -127,7 +135,10 @@ onBeforeUnmount(() => dialog.value?.close())
 		max-height: inherit;
 		gap: 18px;
 		padding: 20px;
-		border-radius: inherit;
+		overflow: hidden;
+		border-radius: min(var(--ui-radius-lg), 24px);
+		background: var(--color-raised);
+		box-shadow: 0 32px 80px #0009;
 		overflow-wrap: anywhere;
 	}
 }

@@ -1,6 +1,16 @@
 <template>
 	<!-- Reka снимает data-limited при закрытии. Сохраняем лимит до конца анимации. -->
-	<ToastRoot class="ui-toast" v-for="(toast, index) in toasts" :key="toast.id" :class="{ hidden: index >= 3 }" :style="{ order: index }" :toast :as="UiGlass" tag="li">
+	<ToastRoot
+		class="ui-toast"
+		v-for="(toast, index) in toasts"
+		:key="toast.id"
+		:class="{ hidden: index >= 3 }"
+		:style="{ order: index }"
+		:toast
+		:as="UiGlass"
+		tag="li"
+		@animationend.self="onAnimationEnd"
+	>
 		<UiSpinner class="size-5" v-if="toast.status === 'loading'" aria-hidden="true" />
 		<Icon class="shrink-0" v-else-if="toast.status === 'success'" name="heroicons:check-circle" size="20" aria-hidden="true" />
 		<Icon class="shrink-0" v-else-if="toast.status === 'error'" name="heroicons:x-circle" size="20" aria-hidden="true" />
@@ -29,6 +39,11 @@ import { ToastAction, ToastClose, ToastDescription, ToastRoot, ToastTitle, Toast
 import UiGlass from './Glass.vue'
 
 const { toasts } = useToastManager()
+
+// При переносе в диалог и обратно браузер заново запускает CSS-анимации.
+function onAnimationEnd(event: AnimationEvent) {
+	if (event.currentTarget instanceof HTMLElement) event.currentTarget.dataset.entered = ''
+}
 
 </script>
 
@@ -86,7 +101,9 @@ const { toasts } = useToastManager()
 		}
 
 		@media (prefers-reduced-motion: no-preference) {
-			animation: ui-toast-in 220ms cubic-bezier(.22, 1, .36, 1);
+			&:not([data-entered]) {
+				animation: ui-toast-in 220ms cubic-bezier(.22, 1, .36, 1);
+			}
 
 			&[data-swipe="cancel"] {
 				transition: translate 150ms ease-out;

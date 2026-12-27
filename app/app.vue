@@ -2,7 +2,10 @@
 	<TooltipProvider :delay-duration="400" ignore-non-keyboard-focus>
 		<ToastProvider label="Уведомление">
 			<NuxtPage />
-			<UiToast />
+
+			<Teleport :to="activeModal ?? 'body'" :disabled="!activeModal">
+				<UiToast />
+			</Teleport>
 		</ToastProvider>
 	</TooltipProvider>
 </template>
@@ -11,6 +14,9 @@
 
 import { ToastProvider, TooltipProvider } from 'reka-ui'
 import interLatinUrl from '~/assets/fonts/inter-latin-normal.woff2?url'
+import { provideModalStack } from '~/composables/ui/useModalStack'
+
+const activeModal = provideModalStack()
 
 // Nuxt может встроить стили компонентов раньше основного CSS Tailwind.
 useHead({

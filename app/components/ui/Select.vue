@@ -39,7 +39,7 @@
 
 		<input v-if="name" type="hidden" :name :value="model" :disabled />
 
-		<UiPopover class="ui-select__panel" :id="panelId" ref="popover" @update:open="onToggle">
+		<UiPopover class="ui-select__panel" :id="panelId" ref="popover" @toggle="onToggle">
 			<UiInput
 				class="ui-select__search"
 				v-if="searchable"
