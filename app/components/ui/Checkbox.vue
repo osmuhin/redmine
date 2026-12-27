@@ -25,20 +25,15 @@
 
 <script setup lang="ts">
 
-import type { AriaAttributes, ClassValue } from 'vue'
-import { useFieldAttrs } from '~/composables/ui/useFieldAttrs'
+import { fieldProps, useFieldAttrs } from '~/composables/ui/useFieldAttrs'
 
 defineOptions({ inheritAttrs: false })
 
-const props = defineProps<{
-	class?: ClassValue
-	id?: string
-	disabled?: boolean
-	indeterminate?: boolean
-	error?: string
-	ariaInvalid?: AriaAttributes['aria-invalid']
-	ariaDescribedby?: string
-}>()
+const props = defineProps({
+	...fieldProps,
+	disabled: Boolean,
+	indeterminate: Boolean
+})
 
 const model = defineModel<boolean | (string | number | boolean)[]>({ required: true })
 

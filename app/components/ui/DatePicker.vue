@@ -1,5 +1,5 @@
 <template>
-	<div class="ui-date-picker ui-popover-anchor min-w-0">
+	<div class="ui-date-picker ui-popover-anchor min-w-0" :class="props.class">
 		<p class="mb-1.5 text-[13px] leading-[18px] font-medium" :id="labelId">{{ label }}</p>
 
 		<UiGlass
@@ -139,22 +139,18 @@
 
 <script setup lang="ts">
 
-import type { AriaAttributes } from 'vue'
 import { getLocalTimeZone, Time, toCalendarDate, type DateValue } from '@internationalized/date'
 import { CalendarCell, CalendarCellTrigger, CalendarGrid, CalendarGridBody, CalendarGridHead, CalendarGridRow, CalendarHeadCell, CalendarHeading, CalendarNext, CalendarPrev, CalendarRoot, DateFieldInput, DateFieldRoot, TimeFieldInput, TimeFieldRoot } from 'reka-ui'
 import { useDatePicker } from '~/composables/ui/useDatePicker'
-import { useFieldAttrs } from '~/composables/ui/useFieldAttrs'
+import { fieldProps, useFieldAttrs } from '~/composables/ui/useFieldAttrs'
 
-const props = defineProps<{
-	id?: string
-	name?: string
-	label: string
-	disabled?: boolean
-	time?: boolean
-	error?: string
-	ariaInvalid?: AriaAttributes['aria-invalid']
-	ariaDescribedby?: string
-}>()
+const props = defineProps({
+	...fieldProps,
+	name: String,
+	label: { type: String, required: true },
+	disabled: Boolean,
+	time: Boolean
+})
 
 const model = defineModel<string | null>({ required: true })
 

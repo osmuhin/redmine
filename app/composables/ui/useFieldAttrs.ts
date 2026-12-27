@@ -1,11 +1,14 @@
-import { computed, useId, type AriaAttributes } from 'vue'
+import { computed, useId, type AriaAttributes, type ClassValue, type ExtractPublicPropTypes, type PropType } from 'vue'
 
-interface FieldProps {
-	id?: string
-	error?: string
-	ariaInvalid?: AriaAttributes['aria-invalid']
-	ariaDescribedby?: string
+export const fieldProps = {
+	class: [String, Array, Object, Boolean] as PropType<ClassValue>,
+	id: String,
+	error: String,
+	ariaInvalid: { type: [String, Boolean] as PropType<AriaAttributes['aria-invalid']>, default: undefined },
+	ariaDescribedby: String
 }
+
+export type FieldProps = ExtractPublicPropTypes<typeof fieldProps>
 
 /** Добавляем сообщение об ошибке к подсказкам поля, сохраняя их при исправлении. */
 export function useFieldAttrs(props: FieldProps) {

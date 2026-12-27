@@ -56,6 +56,7 @@
 							<KitInput v-if="id === 'forms'" />
 							<KitSelect v-if="id === 'forms'" />
 							<KitCalendar v-if="id === 'forms'" />
+							<KitValidation v-if="id === 'forms'" />
 							<KitModal v-if="id === 'forms'" />
 						</div>
 
@@ -117,7 +118,7 @@ const sections: { id: string; title: string; pending?: string; links?: Record<st
 		id: 'forms',
 		title: 'Формы и диалоги',
 		pending: 'Поля задачи, комментарии',
-		links: { input: 'UiInput', select: 'UiSelect', calendar: 'UiDatePicker', modal: 'UiModal' }
+		links: { input: 'UiInput', select: 'UiSelect', calendar: 'UiDatePicker', validation: 'Валидация формы', modal: 'UiModal' }
 	},
 	{ id: 'time', title: 'Учёт времени', pending: 'Дневная цель, таймер, трудозатраты' }
 ]

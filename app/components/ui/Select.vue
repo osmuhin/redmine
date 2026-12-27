@@ -90,30 +90,23 @@
 
 <script setup lang="ts" generic="Option extends SelectOption">
 
-import type { AriaAttributes, ClassValue } from 'vue'
-import { useFieldAttrs } from '~/composables/ui/useFieldAttrs'
+import type { PropType } from 'vue'
+import { fieldProps, useFieldAttrs } from '~/composables/ui/useFieldAttrs'
 import type { SelectOption, SelectOptions } from '~/composables/ui/useSelectOptions'
 import { useSelectMenu } from '~/composables/ui/useSelectMenu'
 
 defineOptions({ inheritAttrs: false })
 
-const props = withDefaults(defineProps<{
-	class?: ClassValue
-	id?: string
-	name?: string
-	label: string
-	options: SelectOptions<Option>
-	disabled?: boolean
-	searchable?: boolean
-	clearable?: boolean
-	placeholder?: string
-	searchLabel?: string
-	error?: string
-	ariaInvalid?: AriaAttributes['aria-invalid']
-	ariaDescribedby?: string
-}>(), {
-	placeholder: 'Не выбрано',
-	searchLabel: 'Поиск'
+const props = defineProps({
+	...fieldProps,
+	name: String,
+	label: { type: String, required: true },
+	options: { type: Array as PropType<SelectOptions<Option>>, required: true },
+	disabled: Boolean,
+	searchable: Boolean,
+	clearable: Boolean,
+	placeholder: { type: String, default: 'Не выбрано' },
+	searchLabel: { type: String, default: 'Поиск' }
 })
 
 const model = defineModel<Option['id'] | null>({ required: true })

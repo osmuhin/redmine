@@ -15,12 +15,15 @@
 		"@internationalized/date": "^3.12.4",
 		"@nuxt/icon": "^2.6.5",
 		"@tailwindcss/vite": "^4.3.5",
+		"@vee-validate/yup": "4.15.1",
 		"nuxt": "^4.7.1",
 		"reka-ui": "^2.13.0",
 		"tailwindcss": "^4.3.5",
+		"vee-validate": "4.15.1",
 		"vite": "^8.4.6",
 		"vue": "^3.5.48",
-		"vue-router": "^5.7.7"
+		"vue-router": "^5.7.7",
+		"yup": "^1.7.1"
 	},
 	"devDependencies": {
 		"@iconify-json/heroicons": "^1.2.3",
