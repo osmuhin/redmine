@@ -56,25 +56,35 @@
 				@keydown="onKeydown"
 			/>
 
-			<ul :id="listId" role="listbox" :aria-label="label">
-				<li
-					v-for="(option, index) in items"
-					:id="listId + '-' + index"
-					:key="option.id"
-					role="option"
-					:data-active="option === active"
-					:aria-disabled="option.disabled"
-					:aria-selected="option.id === model"
-					@mousedown.prevent
-					@pointermove="highlight(option)"
-					@click="choose(option)"
+			<div :id="listId" role="listbox" :aria-label="label">
+				<div
+					class="ui-select__group"
+					v-for="(group, index) in groups"
+					:key="index"
+					:role="group.label ? 'group' : 'presentation'"
+					:aria-label="group.label"
 				>
-					<slot name="option" :option>{{ option.label }}</slot>
-					<Icon class="ml-auto shrink-0" v-if="option.id === model" name="heroicons:check" size="16" aria-hidden="true" />
-				</li>
-			</ul>
+					<p class="px-2.5 py-2 text-xs font-medium text-muted" v-if="group.label" aria-hidden="true">{{ group.label }}</p>
 
-			<p class="p-3 text-muted" v-if="!items.length" role="status">Ничего не найдено</p>
+					<div
+						v-for="option in group.options"
+						:id="optionId(option)"
+						:key="option.id"
+						role="option"
+						:data-active="option === active"
+						:aria-disabled="option.disabled"
+						:aria-selected="option.id === model"
+						@mousedown.prevent
+						@pointermove="highlight(option)"
+						@click="choose(option)"
+					>
+						<slot name="option" :option>{{ option.label }}</slot>
+						<Icon class="ml-auto shrink-0" v-if="option.id === model" name="heroicons:check" size="16" aria-hidden="true" />
+					</div>
+				</div>
+			</div>
+
+			<p class="p-3 text-muted" v-if="!groups.length" role="status">Ничего не найдено</p>
 		</div>
 
 		<UiHeightAnimation>
@@ -88,7 +98,7 @@
 <script setup lang="ts" generic="Option extends SelectOption">
 
 import type { ButtonHTMLAttributes, ClassValue } from 'vue'
-import type { SelectOption } from '~/composables/ui/useSelectOptions'
+import type { SelectOption, SelectOptions } from '~/composables/ui/useSelectOptions'
 import { useSelectMenu } from '~/composables/ui/useSelectMenu'
 
 defineOptions({ inheritAttrs: false })
@@ -98,7 +108,7 @@ const props = withDefaults(defineProps<{
 	id?: string
 	name?: string
 	label: string
-	options: readonly Option[]
+	options: SelectOptions<Option>
 	disabled?: boolean
 	searchable?: boolean
 	clearable?: boolean
@@ -126,7 +136,7 @@ const trigger = useTemplateRef('trigger')
 const panel = useTemplateRef('panel')
 const search = useTemplateRef('search')
 
-const { open, query, selected, items, active, activeId, highlight, choose, onToggle, onKeydown } = useSelectMenu(props, model, {
+const { open, query, selected, groups, active, activeId, optionId, highlight, choose, onToggle, onKeydown } = useSelectMenu(props, model, {
 	trigger,
 	panel,
 	search,
@@ -302,7 +312,13 @@ const { open, query, selected, items, active, activeId, highlight, choose, onTog
 			}
 		}
 
-		& li {
+		& .ui-select__group + .ui-select__group {
+			margin-top: 6px;
+			padding-top: 6px;
+			border-top: 1px solid var(--color-border);
+		}
+
+		& [role="option"] {
 			display: flex;
 			align-items: center;
 			gap: 8px;
@@ -312,7 +328,7 @@ const { open, query, selected, items, active, activeId, highlight, choose, onTog
 			overflow-wrap: anywhere;
 		}
 
-		& li[data-active="true"] {
+		& [role="option"][data-active="true"] {
 			background: var(--color-control);
 			outline: 1px solid var(--color-accent);
 			outline-offset: -1px;
@@ -323,11 +339,11 @@ const { open, query, selected, items, active, activeId, highlight, choose, onTog
 			}
 		}
 
-		& li[aria-selected="true"] {
+		& [role="option"][aria-selected="true"] {
 			color: var(--color-accent);
 		}
 
-		& li[aria-disabled="true"] {
+		& [role="option"][aria-disabled="true"] {
 			opacity: .45;
 			cursor: not-allowed;
 		}

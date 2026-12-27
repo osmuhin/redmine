@@ -49,3 +49,42 @@ test('empty and disabled-only search results have no active option', () => {
 		assert.equal(active.value, undefined)
 	}
 })
+
+test('groups skip empty sections and navigate across unnamed separators', () => {
+	const source = [
+		{ label: 'Рекомендуемые', options: people.slice(0, 2) },
+		{ label: 'Пустая', options: [] },
+		{ options: people.slice(2) }
+	]
+
+	const { groups, selected, active, resetSearch, move } = useSelectOptions(() => source, ref(2))
+
+	assert.deepEqual(groups.value.map(group => group.label), ['Рекомендуемые', undefined])
+	resetSearch()
+	assert.equal(selected.value.id, 2)
+	move(-1)
+	assert.equal(active.value.id, 0)
+	move(1)
+	assert.equal(active.value.id, 2)
+})
+
+test('search ranks across groups and clearing restores the original sections', () => {
+	const source = [
+		{ label: 'Рекомендуемые', options: people.slice(0, 2) },
+		{ label: 'Другие сотрудники', options: people.slice(2) }
+	]
+
+	const { groups, query, active, selected } = useSelectOptions(() => source, ref(0))
+
+	query.value = 'Ир'
+	assert.equal(groups.value.length, 1)
+	assert.deepEqual(groups.value[0].options.map(option => option.id), [2, 3, 1, 0])
+	assert.equal(active.value.id, 2)
+
+	query.value = 'xyz'
+	assert.equal(groups.value.length, 0)
+	assert.equal(selected.value.id, 0)
+
+	query.value = ' '
+	assert.deepEqual(groups.value, source)
+})

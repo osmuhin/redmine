@@ -1,5 +1,5 @@
 import { computed, ref, watch, type Ref } from 'vue'
-import { useSelectOptions, type SelectOption } from './useSelectOptions'
+import { useSelectOptions, type SelectOption, type SelectOptions } from './useSelectOptions'
 
 interface SelectControls {
 	listId: string
@@ -8,15 +8,19 @@ interface SelectControls {
 	search: Readonly<Ref<{ focus(): void } | null>>
 }
 
+/** Связывает выбор варианта с нативным поповером, клавиатурой и фокусом. */
 export function useSelectMenu<T extends SelectOption>(
-	props: { options: readonly T[]; disabled?: boolean; searchable?: boolean },
+	props: { options: SelectOptions<T>; disabled?: boolean; searchable?: boolean },
 	model: Ref<T['id'] | null>,
 	{ trigger, panel, search, listId }: SelectControls
 ) {
-	const { query, selected, items, active, resetSearch, highlight, move } = useSelectOptions(() => props.options, model)
+	const { query, selected, items, groups, active, resetSearch, highlight, move } = useSelectOptions(() => props.options, model)
 	const open = ref(false)
 
-	const activeId = computed(() => open.value && active.value ? listId + '-' + items.value.indexOf(active.value) : undefined)
+	// Для aria-activedescendant нужны разные DOM-идентификаторы у числа 1 и строки "1".
+	const optionId = (option: T) => listId + '-' + typeof option.id + '-' + encodeURIComponent(option.id)
+
+	const activeId = computed(() => open.value && active.value ? optionId(active.value) : undefined)
 
 	function choose(option: T | null) {
 		if (props.disabled || option?.disabled) return
@@ -42,6 +46,7 @@ export function useSelectMenu<T extends SelectOption>(
 		if (!open.value) return
 
 		if (key === 'Tab') {
+			// Браузер сам переведёт фокус на следующий или предыдущий элемент.
 			close(false)
 		} else if (key === 'Escape') {
 			event.preventDefault()
@@ -54,6 +59,7 @@ export function useSelectMenu<T extends SelectOption>(
 		}
 	}
 
+	// CSS выбирает сторону раскрытия. Измеряем её только для направления анимации.
 	function syncOrigin() {
 		const menu = panel.value
 		const button = trigger.value
@@ -64,6 +70,7 @@ export function useSelectMenu<T extends SelectOption>(
 	function onToggle(event: ToggleEvent) {
 		open.value = event.newState === 'open'
 
+		// В beforetoggle закрывающаяся панель ещё видна, а открывающуюся измеряем после рендера.
 		if (open.value) resetSearch()
 		else syncOrigin()
 	}
@@ -84,6 +91,7 @@ export function useSelectMenu<T extends SelectOption>(
 		if (target !== document.body && target !== trigger.value && !panel.value?.contains(target)) return
 		if (target.isContentEditable || target.closest('input, textarea, select, [role="textbox"]')) return
 
+		// Первый символ пришёл вне поля поиска, поэтому добавляем его вручную.
 		event.preventDefault()
 		search.value.focus()
 		query.value += event.key
@@ -97,9 +105,10 @@ export function useSelectMenu<T extends SelectOption>(
 		if (shown) {
 			syncOrigin()
 		} else if (!CSS.supports('overlay: auto') && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-			// Keep the panel rendered until the exit transition finishes in browsers without overlay.
+			// Без поддержки overlay браузер скрывает поповер до завершения анимации.
 			menu.setAttribute('data-closing', '')
 
+			// При быстром повторном открытии старый переход может завершиться уже во время нового закрытия.
 			let cancelled = false
 
 			cleanup(() => {
@@ -127,9 +136,10 @@ export function useSelectMenu<T extends SelectOption>(
 		if (disabled && open.value) close(false)
 	})
 
+	// После фильтрации тот же активный пункт может оказаться за пределами видимой области.
 	watch([activeId, items], ([id]) => {
 		if (id) document.getElementById(id)?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
 	}, { flush: 'post' })
 
-	return { open, query, selected, items, active, activeId, highlight, choose, onToggle, onKeydown }
+	return { open, query, selected, groups, active, activeId, optionId, highlight, choose, onToggle, onKeydown }
 }

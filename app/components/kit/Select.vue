@@ -8,7 +8,7 @@
 		<div class="grid grid-cols-2 items-start gap-5 sm:grid-cols-1">
 			<UiSelect v-model="stage" label="Этап задачи" :options="stages" :disabled="locked" clearable />
 
-			<UiSelect v-model="assignee" label="Исполнитель" :options="people" placeholder="Выберите исполнителя" search-label="Поиск по имени" searchable clearable>
+			<UiSelect v-model="assignee" label="Исполнитель" :options="assignees" placeholder="Выберите исполнителя" search-label="Поиск по имени" searchable clearable>
 				<template #option="{ option }">
 					<KitAssignee :person="option" />
 				</template>
@@ -52,6 +52,11 @@ const people = [
 	{ id: 7, label: 'Ольга Морозова', position: 'Менеджер продукта', color: 'bg-success' },
 	{ id: 8, label: 'Сергей Новиков', position: 'Технический директор', color: 'bg-warning' },
 	{ id: 9, label: 'Юлия Иванова', position: 'Технический писатель', color: 'bg-danger' }
+]
+
+const assignees = [
+	{ label: 'Рекомендуемые', options: people.slice(0, 2) },
+	{ label: 'Другие сотрудники', options: people.slice(2) }
 ]
 
 const priorities = [
