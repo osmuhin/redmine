@@ -11,9 +11,9 @@
 				@transitionstart.self="stretch"
 			/>
 
-			<label class="relative min-w-0" v-for="option in options" :key="option.value">
-				<input class="sr-only" v-model="model" type="radio" :name :value="option.value" :disabled="option.disabled" />
-				<span class="ui-segment">{{ option.label }}</span>
+			<label class="relative min-w-0" v-for="item in items" :key="item.value">
+				<input class="sr-only" v-model="model" type="radio" :name :value="item.value" :disabled="item.disabled" />
+				<span class="ui-segment">{{ item.label }}</span>
 			</label>
 		</div>
 	</fieldset>
@@ -24,12 +24,12 @@
 const props = defineProps<{
 	label: string
 	name: string
-	options: readonly { label: string; value: T; disabled?: boolean }[]
+	items: readonly { label: string; value: T; disabled?: boolean }[]
 }>()
 
 const model = defineModel<T>({ required: true })
 
-const activeIndex = computed(() => props.options.findIndex(option => option.value === model.value))
+const activeIndex = computed(() => props.items.findIndex(item => item.value === model.value))
 
 function stretch(event: TransitionEvent) {
 	if (event.propertyName !== 'translate' || !(event.currentTarget instanceof HTMLElement)) return

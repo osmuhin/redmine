@@ -31,7 +31,7 @@
 					<span class="text-right tabular-nums">{{ duration }} мс</span>
 				</label>
 
-				<UiSegmentedControl class="mt-4" v-model="rounding" name="rounding" label="Скругление" :options="profiles" />
+				<UiSegmentedControl class="mt-4" v-model="rounding" name="rounding" label="Скругление" :items="profiles" />
 
 				<p class="mt-4 text-xs leading-normal text-muted">Настройки действуют и на кнопки ниже.</p>
 			</div>

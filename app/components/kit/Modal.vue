@@ -15,7 +15,7 @@
 		</div>
 
 		<UiModal v-model="open" title="Выбор проекта">
-			<UiSelect v-model="choice" label="Проект" :options="projects" searchable search-label="Поиск по проектам" />
+			<UiSelect v-model="choice" label="Проект" :items="projects" searchable search-label="Поиск по проектам" />
 
 			<template #footer>
 				<UiButton variant="text" @click="open = false">Отмена</UiButton>

@@ -1,5 +1,5 @@
 import { computed, ref, watch, type Ref } from 'vue'
-import { useSelectOptions, type SelectOption, type SelectOptions } from './useSelectOptions'
+import { useSelectItems, type SelectItem, type SelectItems } from './useSelectItems'
 
 interface SelectControls {
 	listId: string
@@ -9,23 +9,23 @@ interface SelectControls {
 }
 
 /** Связывает выбор варианта с нативным поповером, клавиатурой и фокусом. */
-export function useSelectMenu<T extends SelectOption>(
-	props: { options: SelectOptions<T>; disabled?: boolean; searchable?: boolean },
+export function useSelectMenu<T extends SelectItem>(
+	props: { items: SelectItems<T>; disabled?: boolean; searchable?: boolean },
 	model: Ref<T['id'] | null>,
 	{ trigger, panel, search, listId }: SelectControls
 ) {
-	const { query, selected, items, groups, active, resetSearch, highlight, move } = useSelectOptions(() => props.options, model)
+	const { query, selected, items, groups, active, resetSearch, highlight, move } = useSelectItems(() => props.items, model)
 	const open = ref(false)
 
 	// Для aria-activedescendant нужны разные DOM-идентификаторы у числа 1 и строки "1".
-	const optionId = (option: T) => listId + '-' + typeof option.id + '-' + encodeURIComponent(option.id)
+	const itemId = (item: T) => listId + '-' + typeof item.id + '-' + encodeURIComponent(item.id)
 
-	const activeId = computed(() => open.value && active.value ? optionId(active.value) : undefined)
+	const activeId = computed(() => open.value && active.value ? itemId(active.value) : undefined)
 
-	function choose(option: T | null) {
-		if (props.disabled || option?.disabled) return
+	function choose(item: T | null) {
+		if (props.disabled || item?.disabled) return
 
-		model.value = option?.id ?? null
+		model.value = item?.id ?? null
 		close()
 	}
 
@@ -113,5 +113,5 @@ export function useSelectMenu<T extends SelectOption>(
 	// Наведение меняет подсветку, но не должно двигать список под курсором.
 	watch([open, items, query], scrollToActive, { flush: 'post' })
 
-	return { open, query, selected, groups, active, activeId, optionId, highlight, choose, onToggle, onKeydown }
+	return { open, query, selected, groups, active, activeId, itemId, highlight, choose, onToggle, onKeydown }
 }

@@ -15,7 +15,7 @@
 				:aria-activedescendant="searchable ? undefined : activeId"
 				@keydown="onKeydown"
 			>
-				<slot v-if="selected" name="selected" :option="selected">
+				<slot v-if="selected" name="selected" :item="selected">
 					<span class="truncate">{{ selected.label }}</span>
 				</slot>
 
@@ -64,19 +64,19 @@
 					<p class="px-2.5 py-2 text-xs font-medium text-muted" v-if="group.label" aria-hidden="true">{{ group.label }}</p>
 
 					<div
-						v-for="option in group.options"
-						:id="optionId(option)"
-						:key="option.id"
+						v-for="item in group.items"
+						:id="itemId(item)"
+						:key="item.id"
 						role="option"
-						:data-active="option === active"
-						:aria-disabled="option.disabled"
-						:aria-selected="option.id === model"
+						:data-active="item === active"
+						:aria-disabled="item.disabled"
+						:aria-selected="item.id === model"
 						@mousedown.prevent
-						@pointermove="highlight(option)"
-						@click="choose(option)"
+						@pointermove="highlight(item)"
+						@click="choose(item)"
 					>
-						<slot name="option" :option>{{ option.label }}</slot>
-						<Icon class="ml-auto shrink-0" v-if="option.id === model" name="heroicons:check" size="16" aria-hidden="true" />
+						<slot name="item" :item>{{ item.label }}</slot>
+						<Icon class="ml-auto shrink-0" v-if="item.id === model" name="heroicons:check" size="16" aria-hidden="true" />
 					</div>
 				</div>
 			</div>
@@ -88,11 +88,11 @@
 	</div>
 </template>
 
-<script setup lang="ts" generic="Option extends SelectOption">
+<script setup lang="ts" generic="Item extends SelectItem">
 
 import type { PropType } from 'vue'
 import { fieldProps, useFieldAttrs } from '~/composables/ui/useFieldAttrs'
-import type { SelectOption, SelectOptions } from '~/composables/ui/useSelectOptions'
+import type { SelectItem, SelectItems } from '~/composables/ui/useSelectItems'
 import { useSelectMenu } from '~/composables/ui/useSelectMenu'
 
 defineOptions({ inheritAttrs: false })
@@ -101,7 +101,7 @@ const props = defineProps({
 	...fieldProps,
 	name: String,
 	label: { type: String, required: true },
-	options: { type: Array as PropType<SelectOptions<Option>>, required: true },
+	items: { type: Array as PropType<SelectItems<Item>>, required: true },
 	disabled: Boolean,
 	searchable: Boolean,
 	clearable: Boolean,
@@ -109,7 +109,7 @@ const props = defineProps({
 	searchLabel: { type: String, default: 'Поиск' }
 })
 
-const model = defineModel<Option['id'] | null>({ required: true })
+const model = defineModel<Item['id'] | null>({ required: true })
 
 const { fieldAttrs, errorId } = useFieldAttrs(props)
 
@@ -124,7 +124,7 @@ const panel = computed(() => popover.value?.element ?? null)
 
 const search = useTemplateRef('search')
 
-const { open, query, selected, groups, active, activeId, optionId, highlight, choose, onToggle, onKeydown } = useSelectMenu(props, model, {
+const { open, query, selected, groups, active, activeId, itemId, highlight, choose, onToggle, onKeydown } = useSelectMenu(props, model, {
 	trigger,
 	panel,
 	search,

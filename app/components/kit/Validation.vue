@@ -9,7 +9,7 @@
 
 		<form class="grid grid-cols-2 items-start gap-5 sm:grid-cols-1" novalidate @submit="submit" @reset.prevent="handleReset">
 			<UiInput v-model="subject" v-bind="subjectProps" label="Тема задачи" placeholder="Например, обновить интерфейс" required />
-			<UiSelect v-model="assignee" v-bind="assigneeProps" label="Исполнитель" :options="people" clearable aria-required="true" />
+			<UiSelect v-model="assignee" v-bind="assigneeProps" label="Исполнитель" :items="people" clearable aria-required="true" />
 
 			<div class="col-span-full flex gap-2">
 				<UiButton type="submit" :loading="isSubmitting">Проверить</UiButton>

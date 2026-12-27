@@ -6,26 +6,26 @@
 		</h3>
 
 		<div class="grid grid-cols-2 items-start gap-5 sm:grid-cols-1">
-			<UiSelect v-model="stage" label="Этап задачи" :options="stages" :disabled="locked" clearable />
+			<UiSelect v-model="stage" label="Этап задачи" :items="stages" :disabled="locked" clearable />
 
-			<UiSelect v-model="assignee" label="Исполнитель" :options="assignees" placeholder="Выберите исполнителя" search-label="Поиск по имени" searchable clearable>
-				<template #option="{ option }">
-					<KitAssignee :person="option" />
+			<UiSelect v-model="assignee" label="Исполнитель" :items="assignees" placeholder="Выберите исполнителя" search-label="Поиск по имени" searchable clearable>
+				<template #item="{ item }">
+					<KitAssignee :person="item" />
 				</template>
 
-				<template #selected="{ option }">
-					<KitAssignee :person="option" compact />
-				</template>
-			</UiSelect>
-
-			<UiSelect v-model="priority" label="Приоритет" :options="priorities" clearable :error="priority === null ? 'Укажите приоритет' : undefined">
-				<template #option="{ option }">
-					<span class="size-2 rounded-full" :class="option.color" aria-hidden="true" />
-					{{ option.label }}
+				<template #selected="{ item }">
+					<KitAssignee :person="item" compact />
 				</template>
 			</UiSelect>
 
-			<UiSelect v-model="project" label="Проект" :options="[{ id: 1, label: 'Redmine' }]" disabled />
+			<UiSelect v-model="priority" label="Приоритет" :items="priorities" clearable :error="priority === null ? 'Укажите приоритет' : undefined">
+				<template #item="{ item }">
+					<span class="size-2 rounded-full" :class="item.color" aria-hidden="true" />
+					{{ item.label }}
+				</template>
+			</UiSelect>
+
+			<UiSelect v-model="project" label="Проект" :items="[{ id: 1, label: 'Redmine' }]" disabled />
 			<UiCheckbox v-model="locked">Заблокировать выбор этапа</UiCheckbox>
 		</div>
 	</article>
@@ -55,8 +55,8 @@ const people = [
 ]
 
 const assignees = [
-	{ label: 'Рекомендуемые', options: people.slice(0, 2) },
-	{ label: 'Другие сотрудники', options: people.slice(2) }
+	{ label: 'Рекомендуемые', items: people.slice(0, 2) },
+	{ label: 'Другие сотрудники', items: people.slice(2) }
 ]
 
 const priorities = [

@@ -5,7 +5,7 @@
 			<code class="text-xs font-normal text-muted">UiSegmentedControl</code>
 		</h3>
 
-		<UiSegmentedControl v-model="period" label="Период" name="period" :options />
+		<UiSegmentedControl v-model="period" label="Период" name="period" :items />
 	</article>
 
 	<article class="scroll-mt-6 rounded-xl border border-border bg-panel p-5" id="slider">
@@ -26,7 +26,7 @@
 
 const period = ref('week')
 
-const options = [
+const items = [
 	{ value: 'day', label: 'День' },
 	{ value: 'week', label: 'Неделя' },
 	{ value: 'month', label: 'Месяц' },

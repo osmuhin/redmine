@@ -1,6 +1,6 @@
 import { computed, ref, shallowRef, watch, type Ref } from 'vue'
 
-export interface SelectOption {
+export interface SelectItem {
 	id: string | number
 	label: string
 	disabled?: boolean
@@ -10,68 +10,68 @@ interface SelectGroup<T> {
 	id?: string | number
 	/** Без заголовка между соседними группами остаётся только разделитель. */
 	label?: string
-	options: readonly T[]
+	items: readonly T[]
 }
 
-export type SelectOptions<T> = readonly SelectGroup<T>[] | readonly T[]
+export type SelectItems<T> = readonly SelectGroup<T>[] | readonly T[]
 
-function isGrouped<T extends SelectOption>(options: SelectOptions<T>): options is readonly SelectGroup<T>[] {
-	const first = options[0]
+function isGrouped<T extends SelectItem>(items: SelectItems<T>): items is readonly SelectGroup<T>[] {
+	const first = items[0]
 
-	return !!first && 'options' in first && Array.isArray(first.options)
+	return !!first && 'items' in first && Array.isArray(first.items)
 }
 
 /**
  * Приоритет совпадений от большего к меньшему — начало строки, начало слова, часть слова.
  * При равном приоритете сохраняем исходный порядок вариантов.
  */
-function rankOptions<T extends SelectOption>(options: readonly T[], query: string) {
+function rankItems<T extends SelectItem>(items: readonly T[], query: string) {
 	const term = query.trim().toLowerCase()
 
-	if (!term) return options
+	if (!term) return items
 
 	const prefixes: T[] = []
 	const wordStarts: T[] = []
 	const partials: T[] = []
 
-	for (const option of options) {
-		const label = option.label.toLowerCase()
+	for (const item of items) {
+		const label = item.label.toLowerCase()
 
-		if (label.startsWith(term)) prefixes.push(option)
-		else if (label.includes(' ' + term)) wordStarts.push(option)
-		else if (label.includes(term)) partials.push(option)
+		if (label.startsWith(term)) prefixes.push(item)
+		else if (label.includes(' ' + term)) wordStarts.push(item)
+		else if (label.includes(term)) partials.push(item)
 	}
 
 	return [...prefixes, ...wordStarts, ...partials]
 }
 
 /** Формирует список для отображения и управляет подсветкой без изменения выбранного значения. */
-export function useSelectOptions<T extends SelectOption>(options: () => SelectOptions<T>, model: Ref<T['id'] | null>) {
+export function useSelectItems<T extends SelectItem>(getItems: () => SelectItems<T>, model: Ref<T['id'] | null>) {
 	const query = ref('')
 	const highlightedId = shallowRef<T['id'] | null>(null)
 
 	const all = computed(() => {
-		const source = options()
+		const source = getItems()
 
-		return isGrouped(source) ? source.flatMap(group => group.options) : source
+		return isGrouped(source) ? source.flatMap(group => group.items) : source
 	})
 
 	// Выбранный вариант должен оставаться в поле, даже если его нет в результатах поиска.
-	const selected = computed(() => all.value.find(option => option.id === model.value))
-	const items = computed(() => rankOptions(all.value, query.value))
+	const selected = computed(() => all.value.find(item => item.id === model.value))
+	const items = computed(() => rankItems(all.value, query.value))
 
 	// При поиске объединяем группы, чтобы совпадения в начале строки из любой группы шли первыми.
 	const groups = computed<readonly SelectGroup<T>[]>(() => {
-		const source = options()
+		const source = getItems()
 
-		if (!query.value.trim() && isGrouped(source)) return source.filter(group => group.options.length)
+		if (!query.value.trim() && isGrouped(source)) return source.filter(group => group.items.length)
 
-		return items.value.length ? [{ options: items.value }] : []
+		return items.value.length ? [{ items: items.value }] : []
 	})
 
 	// Стрелки перемещают подсветку сквозь границы групп, пропуская недоступные пункты.
-	const enabled = computed(() => items.value.filter(option => !option.disabled))
-	const active = computed(() => enabled.value.find(option => option.id === highlightedId.value) ?? enabled.value[0])
+	const enabled = computed(() => items.value.filter(item => !item.disabled))
+	const active = computed(() => enabled.value.find(item => item.id === highlightedId.value) ?? enabled.value[0])
 
 	// Сброс должен завершиться до того, как resetSearch восстановит подсветку выбранного пункта.
 	watch(query, () => { highlightedId.value = null }, { flush: 'sync' })
@@ -81,8 +81,8 @@ export function useSelectOptions<T extends SelectOption>(options: () => SelectOp
 		highlightedId.value = model.value
 	}
 
-	function highlight(option: T) {
-		if (!option.disabled) highlightedId.value = option.id
+	function highlight(item: T) {
+		if (!item.disabled) highlightedId.value = item.id
 	}
 
 	function move(step: 1 | -1) {
