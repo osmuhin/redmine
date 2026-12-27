@@ -49,6 +49,8 @@
 								<KitSegments />
 								<KitTooltip />
 								<KitDropdown />
+								<KitTabs />
+								<KitToast />
 							</KitClickable>
 
 							<KitInput v-if="id === 'forms'" />
@@ -105,7 +107,9 @@ const sections: { id: string; title: string; pending?: string; links?: Record<st
 			segments: 'UiSegmentedControl',
 			slider: 'UiSlider',
 			tooltip: 'UiTooltip',
-			dropdown: 'UiDropdown'
+			dropdown: 'UiDropdown',
+			tabs: 'UiTabs',
+			toast: 'UiToast'
 		}
 	},
 	{ id: 'issues', title: 'Задачи и навигация', pending: 'Наблюдатели, навигация, список задач, действия с задачей' },
