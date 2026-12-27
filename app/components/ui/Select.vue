@@ -1,5 +1,5 @@
 <template>
-	<div class="ui-select" :class="props.class">
+	<div class="ui-select ui-popover-anchor" :class="props.class">
 		<label :for="fieldId">{{ label }}</label>
 
 		<UiGlass class="ui-select__box" :glare-angle="7">
@@ -39,7 +39,7 @@
 
 		<input v-if="name" type="hidden" :name :value="model" :disabled />
 
-		<div class="ui-select__panel" :id="panelId" ref="panel" popover="auto" :inert="!open" @beforetoggle="onToggle">
+		<UiPopover class="ui-select__panel" :id="panelId" ref="popover" @update:open="onToggle">
 			<UiInput
 				class="ui-select__search"
 				v-if="searchable"
@@ -85,7 +85,7 @@
 			</div>
 
 			<p class="p-3 text-muted" v-if="!groups.length" role="status">Ничего не найдено</p>
-		</div>
+		</UiPopover>
 
 		<UiHeightAnimation>
 			<UiReveal>
@@ -133,7 +133,10 @@ const panelId = uid + '-panel'
 const listId = uid + '-list'
 
 const trigger = useTemplateRef('trigger')
-const panel = useTemplateRef('panel')
+const popover = useTemplateRef('popover')
+
+const panel = computed(() => popover.value?.element ?? null)
+
 const search = useTemplateRef('search')
 
 const { open, query, selected, groups, active, activeId, optionId, highlight, choose, onToggle, onKeydown } = useSelectMenu(props, model, {
@@ -149,8 +152,6 @@ const { open, query, selected, groups, active, activeId, optionId, highlight, ch
 
 @layer components {
 	.ui-select {
-		anchor-scope: --select;
-		anchor-name: --select;
 		min-width: 0;
 	}
 
@@ -230,63 +231,6 @@ const { open, query, selected, groups, active, activeId, optionId, highlight, ch
 	}
 
 	.ui-select__panel {
-		position: fixed;
-		inset: auto;
-		position-anchor: --select;
-		position-area: bottom center;
-		position-try-fallbacks: flip-block;
-		position-try-order: most-height;
-		width: anchor-size(width);
-		max-width: calc(100vw - 16px);
-		max-height: min(320px, 100% - 14px);
-		overflow-y: auto;
-		overscroll-behavior: contain;
-		margin: 6px 0;
-		padding: 8px;
-		border: 1px solid var(--color-border);
-		border-radius: min(var(--ui-radius-base), 20px);
-		background: var(--color-raised);
-		color: var(--color-body);
-		box-shadow: 0 12px 32px #0006;
-		font-size: 14px;
-		line-height: 20px;
-
-		@media (prefers-reduced-motion: no-preference) {
-			--select-open-duration: 240ms;
-			--tilt: 7deg;
-
-			transform-origin: top center;
-			transform: perspective(800px) rotateX(var(--tilt)) scale(.975, .94);
-			opacity: 0;
-			transition:
-				opacity 120ms ease-in,
-				transform 120ms ease-in,
-				display 120ms allow-discrete,
-				overlay 120ms allow-discrete;
-
-			&[data-above] {
-				--tilt: -7deg;
-
-				transform-origin: bottom center;
-			}
-
-			&[data-closing] {
-				display: block;
-				z-index: 10;
-			}
-
-			&:popover-open {
-				transform: none;
-				opacity: 1;
-				transition: opacity 140ms ease-out, transform var(--select-open-duration) cubic-bezier(.22, .9, .32, 1.36);
-
-				@starting-style {
-					transform: perspective(800px) rotateX(var(--tilt)) scale(.96, .9);
-					opacity: 0;
-				}
-			}
-		}
-
 		&:has(> .ui-select__search) {
 			scroll-padding-top: 56px;
 		}
@@ -308,7 +252,7 @@ const { open, query, selected, groups, active, activeId, optionId, highlight, ch
 			backdrop-filter: blur(16px) saturate(160%);
 
 			@media (prefers-reduced-motion: no-preference) {
-				animation: ui-select-glass 100ms ease-out var(--select-open-duration) backwards;
+				animation: ui-select-glass 100ms ease-out var(--popover-open-duration) backwards;
 			}
 		}
 

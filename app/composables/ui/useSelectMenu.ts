@@ -59,20 +59,10 @@ export function useSelectMenu<T extends SelectOption>(
 		}
 	}
 
-	// CSS выбирает сторону раскрытия. Измеряем её только для направления анимации.
-	function syncOrigin() {
-		const menu = panel.value
-		const button = trigger.value
+	function onToggle(shown: boolean) {
+		open.value = shown
 
-		if (menu && button) menu.toggleAttribute('data-above', menu.getBoundingClientRect().top < button.getBoundingClientRect().top)
-	}
-
-	function onToggle(event: ToggleEvent) {
-		open.value = event.newState === 'open'
-
-		// В beforetoggle закрывающаяся панель ещё видна, а открывающуюся измеряем после рендера.
-		if (open.value) resetSearch()
-		else syncOrigin()
+		if (shown) resetSearch()
 	}
 
 	function close(restoreFocus = true) {
@@ -96,33 +86,6 @@ export function useSelectMenu<T extends SelectOption>(
 		search.value.focus()
 		query.value += event.key
 	}
-
-	watch(open, (shown, _, cleanup) => {
-		const menu = panel.value
-
-		if (!menu) return
-
-		if (shown) {
-			syncOrigin()
-		} else if (!CSS.supports('overlay: auto') && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-			// Без поддержки overlay браузер скрывает поповер до завершения анимации.
-			menu.setAttribute('data-closing', '')
-
-			// При быстром повторном открытии старый переход может завершиться уже во время нового закрытия.
-			let cancelled = false
-
-			cleanup(() => {
-				cancelled = true
-				menu.removeAttribute('data-closing')
-			})
-
-			const transitions = menu.getAnimations().map(animation => animation.finished)
-
-			Promise.allSettled(transitions).then(() => {
-				if (!cancelled) menu.removeAttribute('data-closing')
-			})
-		}
-	}, { flush: 'post' })
 
 	watch([open, search], ([shown, field], _, cleanup) => {
 		if (!shown || !field) return
