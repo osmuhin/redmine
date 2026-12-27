@@ -1,6 +1,6 @@
 <template>
 	<div class="ui-date-picker ui-popover-anchor min-w-0" :class="props.class">
-		<p class="mb-1.5 text-[13px] leading-[18px] font-medium" :id="labelId">{{ label }}</p>
+		<p class="ui-field-label" :id="labelId">{{ label }}</p>
 
 		<UiGlass
 			class="ui-field ui-date-picker__field"
@@ -215,8 +215,6 @@ watch([() => props.disabled, () => props.time], () => {
 		gap: 8px;
 		color: var(--color-secondary);
 		font-size: 14px;
-
-		&[inert] { opacity: .45; }
 
 		& button { cursor: pointer; }
 

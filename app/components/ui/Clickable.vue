@@ -86,6 +86,15 @@ function activate(event: MouseEvent) {
 		.ui-clickable:not(:disabled, [aria-disabled="true"]):active {
 			scale: var(--press-scale);
 			transition-duration: 0s;
+
+			/* Сохраняем область клика у краёв, пока элемент сжат. */
+			&::before {
+				content: "";
+				position: absolute;
+				inset: 0;
+				border-radius: inherit;
+				scale: calc(1 / var(--press-scale));
+			}
 		}
 	}
 }

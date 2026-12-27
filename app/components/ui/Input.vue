@@ -1,6 +1,6 @@
 <template>
-	<div class="ui-input" :class="props.class">
-		<label v-if="label" :for="fieldAttrs.id">{{ label }}</label>
+	<div class="ui-input min-w-0" :class="props.class">
+		<label class="ui-field-label" v-if="label" :for="fieldAttrs.id">{{ label }}</label>
 
 		<UiGlass class="ui-field ui-input__box" :glare-angle="7">
 			<div class="ui-input__before" ref="before">
@@ -113,16 +113,7 @@ defineExpose({ focus: () => control.value?.focus() })
 
 @layer components {
 	.ui-input {
-		min-width: 0;
 		text-align: left;
-	}
-
-	.ui-input > label {
-		display: block;
-		margin-bottom: 6px;
-		font-size: 13px;
-		font-weight: 500;
-		line-height: 18px;
 	}
 
 	.ui-input__box {
@@ -158,16 +149,10 @@ defineExpose({ focus: () => control.value?.focus() })
 			margin-inline-end: 14px;
 		}
 
-		& .iconify {
-			pointer-events: none;
-		}
-
 		& > :is(input, textarea) {
-			width: 100%;
 			min-width: 0;
 			padding: 10px 14px;
 			color: var(--color-primary);
-			outline: none;
 		}
 
 		&:has(> .ui-input__before:not(:empty)) > :is(input, textarea) {
@@ -206,12 +191,7 @@ defineExpose({ focus: () => control.value?.focus() })
 		}
 
 		&:has(> :is(input, textarea):disabled) {
-			opacity: 0.45;
 			cursor: not-allowed;
-
-			& > :disabled {
-				cursor: inherit;
-			}
 		}
 	}
 }

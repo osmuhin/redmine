@@ -1,6 +1,6 @@
 <template>
-	<div class="ui-select ui-popover-anchor" :class="props.class">
-		<label :for="fieldAttrs.id">{{ label }}</label>
+	<div class="ui-select ui-popover-anchor min-w-0" :class="props.class">
+		<label class="ui-field-label" :for="fieldAttrs.id">{{ label }}</label>
 
 		<UiGlass class="ui-field ui-select__box" :glare-angle="7">
 			<button
@@ -63,11 +63,12 @@
 				>
 					<p class="px-2.5 py-2 text-xs font-medium text-muted" v-if="group.label" aria-hidden="true">{{ group.label }}</p>
 
-					<div
+					<UiClickable
 						v-for="item in group.items"
 						:id="itemId(item)"
 						:key="item.id"
 						role="option"
+						tabindex="-1"
 						:data-active="item === active"
 						:aria-disabled="item.disabled"
 						:aria-selected="item.id === model"
@@ -77,7 +78,7 @@
 					>
 						<slot name="item" :item>{{ item.label }}</slot>
 						<Icon class="ml-auto shrink-0" v-if="item.id === model" name="heroicons:check" size="16" aria-hidden="true" />
-					</div>
+					</UiClickable>
 				</div>
 			</div>
 
@@ -136,28 +137,14 @@ const { open, query, selected, groups, active, activeId, itemId, highlight, choo
 <style>
 
 @layer components {
-	.ui-select {
-		min-width: 0;
-	}
-
-	.ui-select > label {
-		display: block;
-		margin-bottom: 6px;
-		font-size: 13px;
-		font-weight: 500;
-		line-height: 18px;
-	}
-
 	.ui-select__box {
 		& > [role="combobox"] {
 			display: flex;
 			align-items: center;
-			width: 100%;
 			min-height: 40px;
 			gap: 8px;
 			padding: 3px 14px;
 			border-radius: inherit;
-			outline: none;
 			font-size: 14px;
 			line-height: 20px;
 			cursor: pointer;
@@ -165,18 +152,6 @@ const { open, query, selected, groups, active, activeId, itemId, highlight, choo
 
 		&:has(.ui-select__clear) > button:first-child {
 			padding-right: 46px;
-		}
-
-		&:has(:disabled) {
-			opacity: .45;
-		}
-
-		& > :disabled {
-			cursor: not-allowed;
-		}
-
-		& .iconify {
-			pointer-events: none;
 		}
 	}
 
@@ -200,7 +175,6 @@ const { open, query, selected, groups, active, activeId, itemId, highlight, choo
 
 			& > .ui-input__box {
 				border-radius: 999999px;
-				background-color: var(--color-input);
 			}
 		}
 
@@ -220,33 +194,19 @@ const { open, query, selected, groups, active, activeId, itemId, highlight, choo
 		}
 
 		& [role="option"] {
-			display: flex;
-			align-items: center;
 			gap: 8px;
 			padding: 10px;
-			border-radius: min(var(--ui-radius-sm), 14px);
-			cursor: pointer;
-			overflow-wrap: anywhere;
 		}
 
-		& [role="option"][data-active="true"] {
-			background: var(--color-control);
-			outline: 1px solid var(--color-accent);
-			outline-offset: -1px;
-
-			@media (forced-colors: active) {
-				outline: 2px solid Highlight;
-				outline-offset: -2px;
+		@media (forced-colors: none) {
+			& [role="option"][data-active="true"] {
+				outline: 1px solid var(--color-accent);
+				outline-offset: -1px;
 			}
 		}
 
 		& [role="option"][aria-selected="true"] {
 			color: var(--color-accent);
-		}
-
-		& [role="option"][aria-disabled="true"] {
-			opacity: .45;
-			cursor: not-allowed;
 		}
 	}
 

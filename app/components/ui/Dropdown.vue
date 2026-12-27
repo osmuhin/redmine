@@ -61,64 +61,34 @@ const anchor = useTemplateRef('anchor')
 		min-width: min(200px, var(--reka-dropdown-menu-content-available-width));
 		max-width: min(320px, var(--reka-dropdown-menu-content-available-width));
 		max-height: var(--reka-dropdown-menu-content-available-height);
-		overflow-y: auto;
-		overscroll-behavior: contain;
 		padding: 6px;
-		border: 1px solid var(--color-border);
-		border-radius: min(var(--ui-radius-base), 20px);
 		outline: none;
-		background: var(--color-raised);
-		color: var(--color-body);
-		box-shadow: 0 12px 32px #0006;
 
 		@media (prefers-reduced-motion: no-preference) {
-			--tilt: 7deg;
-
-			transform-origin: top center;
-			animation: ui-dropdown-in 240ms cubic-bezier(.22, .9, .32, 1.36), ui-dropdown-fade 140ms ease-out;
-
-			&[data-side="top"] {
-				--tilt: -7deg;
-
-				transform-origin: bottom center;
-			}
+			animation: ui-dropdown-in var(--popover-open), ui-dropdown-fade var(--popover-fade);
 
 			&[data-state="closed"] {
-				animation: ui-dropdown-out 120ms ease-in forwards;
+				animation: ui-dropdown-out var(--popover-close-duration) ease-in forwards;
 			}
 		}
 	}
 
 	.ui-dropdown__item.ui-clickable {
-		display: flex;
-		width: 100%;
-		align-items: center;
 		gap: 10px;
 		padding: 9px 10px;
-		border-radius: min(var(--ui-radius-sm), 14px);
 		font-size: 14px;
 		line-height: 18px;
-		overflow-wrap: anywhere;
-		text-align: start;
 
-		&[data-highlighted] {
-			outline: none;
-			background: var(--color-control);
-
-			@media (forced-colors: active) {
-				outline: 2px solid Highlight;
-				outline-offset: -2px;
+		@media (forced-colors: none) {
+			&[data-highlighted] {
+				outline: none;
 			}
-		}
-
-		&[data-disabled] {
-			opacity: .45;
 		}
 	}
 
 	@keyframes ui-dropdown-in {
 		from {
-			transform: perspective(800px) rotateX(var(--tilt)) scale(.96, .9);
+			transform: var(--popover-from);
 		}
 	}
 
@@ -131,7 +101,7 @@ const anchor = useTemplateRef('anchor')
 	@keyframes ui-dropdown-out {
 		to {
 			opacity: 0;
-			transform: perspective(800px) rotateX(var(--tilt)) scale(.975, .94);
+			transform: var(--popover-to);
 		}
 	}
 }

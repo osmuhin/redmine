@@ -25,14 +25,8 @@ const checked = defineModel<boolean>({ required: true })
 
 @layer components {
 	.ui-switch {
-		display: inline-flex;
 		align-items: center;
-		gap: 10px;
 		min-height: 32px;
-		font-size: 13px;
-		line-height: 20px;
-		cursor: pointer;
-		user-select: none;
 	}
 
 	.ui-switch__track {
@@ -58,22 +52,6 @@ const checked = defineModel<boolean>({ required: true })
 			background-color: var(--color-on-accent);
 			left: 18px;
 			right: 2px;
-		}
-	}
-
-	.ui-switch input:focus-visible + .ui-switch__track {
-		outline: 2px solid var(--color-accent);
-		outline-offset: 3px;
-	}
-
-	.ui-switch:has(input:disabled) {
-		opacity: 0.4;
-		cursor: not-allowed;
-	}
-
-	@media (hover: hover) {
-		.ui-switch:hover input:enabled + .ui-switch__track {
-			--glare-intensity: 2;
 		}
 	}
 

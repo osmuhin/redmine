@@ -82,36 +82,19 @@ watch(open, (shown, _, cleanup) => {
 		width: anchor-size(width);
 		max-width: calc(100vw - 16px);
 		max-height: min(320px, 100% - 14px);
-		overflow-y: auto;
-		overscroll-behavior: contain;
 		margin: 6px 0;
 		padding: 8px;
-		border: 1px solid var(--color-border);
-		border-radius: min(var(--ui-radius-base), 20px);
-		background: var(--color-raised);
-		color: var(--color-body);
-		box-shadow: 0 12px 32px #0006;
 		font-size: 14px;
 		line-height: 20px;
 
 		@media (prefers-reduced-motion: no-preference) {
-			--popover-open-duration: 240ms;
-			--tilt: 7deg;
-
-			transform-origin: top center;
-			transform: perspective(800px) rotateX(var(--tilt)) scale(.975, .94);
+			transform: var(--popover-to);
 			opacity: 0;
 			transition:
-				opacity 120ms ease-in,
-				transform 120ms ease-in,
-				display 120ms allow-discrete,
-				overlay 120ms allow-discrete;
-
-			&[data-above] {
-				--tilt: -7deg;
-
-				transform-origin: bottom center;
-			}
+				opacity var(--popover-close-duration) ease-in,
+				transform var(--popover-close-duration) ease-in,
+				display var(--popover-close-duration) allow-discrete,
+				overlay var(--popover-close-duration) allow-discrete;
 
 			&[data-closing] {
 				display: block;
@@ -121,10 +104,10 @@ watch(open, (shown, _, cleanup) => {
 			&:popover-open {
 				transform: none;
 				opacity: 1;
-				transition: opacity 140ms ease-out, transform var(--popover-open-duration) cubic-bezier(.22, .9, .32, 1.36);
+				transition: opacity var(--popover-fade), transform var(--popover-open);
 
 				@starting-style {
-					transform: perspective(800px) rotateX(var(--tilt)) scale(.96, .9);
+					transform: var(--popover-from);
 					opacity: 0;
 				}
 			}

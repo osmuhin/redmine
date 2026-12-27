@@ -47,17 +47,10 @@ const { fieldAttrs, errorId } = useFieldAttrs(props)
 	.ui-checkbox {
 		display: inline-flex;
 		flex-direction: column;
-		font-size: 13px;
-		line-height: 20px;
 	}
 
-	.ui-checkbox label {
-		display: inline-flex;
+	.ui-checkbox > label {
 		position: relative;
-		align-items: flex-start;
-		gap: 10px;
-		padding-block: 6px;
-		cursor: pointer;
 	}
 
 	.ui-checkbox input {
@@ -69,14 +62,7 @@ const { fieldAttrs, errorId } = useFieldAttrs(props)
 	}
 
 	.ui-checkbox__box {
-		display: grid;
-		place-items: center;
-		flex: none;
-		width: 20px;
-		height: 20px;
-		border-radius: calc(var(--ui-radius-sm) / 2);
-		background: var(--color-input);
-		box-shadow: inset 0 0 0 1px var(--color-border-strong);
+		border-radius: 4px;
 		color: var(--color-on-accent);
 		pointer-events: none;
 
@@ -90,41 +76,10 @@ const { fieldAttrs, errorId } = useFieldAttrs(props)
 		stroke-dashoffset: 1.1;
 	}
 
-	.ui-checkbox input:is(:checked, :indeterminate) + .ui-checkbox__box {
-		background: var(--color-accent);
-		box-shadow: none;
-	}
-
 	.ui-checkbox input:checked:not(:indeterminate) + .ui-checkbox__box .ui-checkbox__check {
 		stroke-dashoffset: 0;
-	}
 
-	.ui-checkbox input[aria-invalid="true"] + .ui-checkbox__box {
-		box-shadow: inset 0 0 0 1px var(--color-danger);
-	}
-
-	.ui-checkbox input:focus-visible + .ui-checkbox__box {
-		outline: 2px solid var(--color-accent);
-		outline-offset: 3px;
-	}
-
-	.ui-checkbox label:has(input:disabled) {
-		cursor: not-allowed;
-		opacity: 0.4;
-	}
-
-	@media (hover: hover) {
-		.ui-checkbox label:hover input:enabled + .ui-checkbox__box {
-			--glare-intensity: 2;
-		}
-	}
-
-	@media (prefers-reduced-motion: no-preference) {
-		.ui-checkbox__box {
-			transition: background-color 150ms ease;
-		}
-
-		.ui-checkbox input:checked:not(:indeterminate) + .ui-checkbox__box .ui-checkbox__check {
+		@media (prefers-reduced-motion: no-preference) {
 			transition: stroke-dashoffset 167ms cubic-bezier(0.37, 0, 0.63, 1) 50ms;
 		}
 	}

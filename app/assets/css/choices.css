@@ -1,0 +1,64 @@
+@layer components {
+	.ui-checkbox > label,
+	.ui-radio,
+	.ui-switch {
+		display: inline-flex;
+		gap: 10px;
+		font-size: 13px;
+		line-height: 20px;
+		cursor: pointer;
+
+		&:has(> input:disabled) {
+			opacity: 0.4;
+			cursor: not-allowed;
+		}
+
+		& > input:focus-visible + .ui-glass {
+			outline: 2px solid var(--color-accent);
+			outline-offset: 3px;
+		}
+
+		@media (hover: hover) {
+			&:hover > input:enabled + .ui-glass {
+				--glare-intensity: 2;
+			}
+		}
+	}
+
+	.ui-radio,
+	.ui-switch {
+		user-select: none;
+	}
+
+	.ui-checkbox > label,
+	.ui-radio {
+		align-items: flex-start;
+		padding-block: 6px;
+	}
+
+	.ui-checkbox__box,
+	.ui-radio__indicator {
+		display: grid;
+		place-items: center;
+		flex: none;
+		width: 20px;
+		height: 20px;
+		background-color: var(--color-input);
+		box-shadow: inset 0 0 0 1px var(--color-border-strong);
+
+		@media (prefers-reduced-motion: no-preference) {
+			transition: background-color 150ms ease;
+		}
+	}
+
+	.ui-checkbox input:is(:checked, :indeterminate) + .ui-checkbox__box,
+	.ui-radio input:checked + .ui-radio__indicator {
+		background-color: var(--color-accent);
+		box-shadow: none;
+	}
+
+	.ui-checkbox input[aria-invalid="true"] + .ui-checkbox__box,
+	.ui-radio input[aria-invalid="true"] + .ui-radio__indicator {
+		box-shadow: inset 0 0 0 1px var(--color-danger);
+	}
+}
