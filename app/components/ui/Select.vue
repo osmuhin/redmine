@@ -39,9 +39,9 @@
 
 		<input v-if="name" type="hidden" :name :value="model" :disabled />
 
-		<div class="ui-select__panel" :id="panelId" ref="panel" popover="auto" @beforetoggle="onToggle">
+		<div class="ui-select__panel" :id="panelId" ref="panel" popover="auto" :inert="!open" @beforetoggle="onToggle">
 			<UiInput
-				class="mb-2"
+				class="ui-select__search"
 				v-if="searchable"
 				v-model="query"
 				ref="search"
@@ -53,7 +53,6 @@
 				:aria-controls="listId"
 				:aria-activedescendant="activeId"
 				aria-autocomplete="list"
-				@update:model-value="highlight = null"
 				@keydown="onKeydown"
 			/>
 
@@ -67,7 +66,7 @@
 					:aria-disabled="option.disabled"
 					:aria-selected="option.id === model"
 					@mousedown.prevent
-					@pointermove="!option.disabled && (highlight = option.id)"
+					@pointermove="highlight(option)"
 					@click="choose(option)"
 				>
 					<slot name="option" :option>{{ option.label }}</slot>
@@ -86,9 +85,11 @@
 	</div>
 </template>
 
-<script setup lang="ts" generic="Option extends { id: string | number; label: string; disabled?: boolean }">
+<script setup lang="ts" generic="Option extends SelectOption">
 
 import type { ButtonHTMLAttributes, ClassValue } from 'vue'
+import type { SelectOption } from '~/composables/ui/useSelectOptions'
+import { useSelectMenu } from '~/composables/ui/useSelectMenu'
 
 defineOptions({ inheritAttrs: false })
 
@@ -124,98 +125,13 @@ const listId = uid + '-list'
 const trigger = useTemplateRef('trigger')
 const panel = useTemplateRef('panel')
 const search = useTemplateRef('search')
-const open = ref(false)
-const query = ref('')
-const highlight = shallowRef<Option['id'] | null>(null)
 
-const selected = computed(() => props.options.find(option => option.id === model.value))
-
-const items = computed(() => {
-	const term = query.value.trim().toLowerCase()
-
-	return term ? props.options.filter(option => option.label.toLowerCase().includes(term)) : props.options
+const { open, query, selected, items, active, activeId, highlight, choose, onToggle, onKeydown } = useSelectMenu(props, model, {
+	trigger,
+	panel,
+	search,
+	listId
 })
-
-const enabled = computed(() => items.value.filter(option => !option.disabled))
-const active = computed(() => enabled.value.find(option => option.id === highlight.value) ?? enabled.value[0])
-const activeId = computed(() => open.value && active.value ? listId + '-' + items.value.indexOf(active.value) : undefined)
-
-function onToggle(event: ToggleEvent) {
-	open.value = event.newState === 'open'
-
-	if (open.value) {
-		query.value = ''
-		highlight.value = model.value
-	}
-}
-
-function choose(option: Option | null) {
-	if (props.disabled || option?.disabled) return
-
-	model.value = option?.id ?? null
-	panel.value?.hidePopover()
-	trigger.value?.focus({ preventScroll: true })
-}
-
-function onKeydown(event: KeyboardEvent) {
-	if (event.isComposing || props.disabled) return
-
-	const { key } = event
-
-	if (key === 'Tab' && open.value) {
-		panel.value?.hidePopover()
-
-		return
-	}
-
-	if (key === 'Escape' && open.value) {
-		event.preventDefault()
-		event.stopPropagation()
-		panel.value?.hidePopover()
-		trigger.value?.focus({ preventScroll: true })
-
-		return
-	}
-
-	if (open.value && (key === 'Enter' || (key === ' ' && !props.searchable))) {
-		event.preventDefault()
-
-		if (active.value) choose(active.value)
-
-		return
-	}
-
-	if (key !== 'ArrowDown' && key !== 'ArrowUp') return
-
-	event.preventDefault()
-
-	if (!open.value) {
-		trigger.value?.click()
-
-		return
-	}
-
-	const options = enabled.value
-
-	if (!active.value) return
-
-	const step = key === 'ArrowDown' ? 1 : -1
-	const index = (options.indexOf(active.value) + step + options.length) % options.length
-
-	highlight.value = options[index]!.id
-}
-
-watch(() => props.disabled, disabled => {
-	if (disabled && open.value) panel.value?.hidePopover()
-})
-
-watch(open, shown => {
-	if (shown) search.value?.focus()
-}, { flush: 'post' })
-
-watch([activeId, items], ([id]) => {
-	if (id) document.getElementById(id)?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
-}, { flush: 'post' })
 
 </script>
 
@@ -313,6 +229,8 @@ watch([activeId, items], ([id]) => {
 		width: anchor-size(width);
 		max-width: calc(100vw - 16px);
 		max-height: min(320px, 100% - 14px);
+		overflow-y: auto;
+		overscroll-behavior: contain;
 		margin: 6px 0;
 		padding: 8px;
 		border: 1px solid var(--color-border);
@@ -323,14 +241,65 @@ watch([activeId, items], ([id]) => {
 		font-size: 14px;
 		line-height: 20px;
 
-		&:popover-open {
-			display: flex;
-			flex-direction: column;
+		@media (prefers-reduced-motion: no-preference) {
+			--select-open-duration: 240ms;
+			--tilt: 7deg;
+
+			transform-origin: top center;
+			transform: perspective(800px) rotateX(var(--tilt)) scale(.975, .94);
+			opacity: 0;
+			transition:
+				opacity 120ms ease-in,
+				transform 120ms ease-in,
+				display 120ms allow-discrete,
+				overlay 120ms allow-discrete;
+
+			&[data-above] {
+				--tilt: -7deg;
+
+				transform-origin: bottom center;
+			}
+
+			&[data-closing] {
+				display: block;
+				z-index: 10;
+			}
+
+			&:popover-open {
+				transform: none;
+				opacity: 1;
+				transition: opacity 140ms ease-out, transform var(--select-open-duration) cubic-bezier(.22, .9, .32, 1.36);
+
+				@starting-style {
+					transform: perspective(800px) rotateX(var(--tilt)) scale(.96, .9);
+					opacity: 0;
+				}
+			}
 		}
 
-		& > ul {
-			overflow-y: auto;
-			overscroll-behavior: contain;
+		&:has(> .ui-select__search) {
+			scroll-padding-top: 56px;
+		}
+
+		& > .ui-select__search {
+			position: sticky;
+			top: 0;
+			z-index: 1;
+			margin-bottom: 8px;
+
+			& > .ui-input__box {
+				border-radius: 999999px;
+				background-color: var(--color-input);
+			}
+		}
+
+		&:popover-open > .ui-select__search > .ui-input__box {
+			background-color: color-mix(in srgb, var(--color-input) 60%, transparent);
+			backdrop-filter: blur(16px) saturate(160%);
+
+			@media (prefers-reduced-motion: no-preference) {
+				animation: ui-select-glass 100ms ease-out var(--select-open-duration) backwards;
+			}
 		}
 
 		& li {
@@ -361,6 +330,12 @@ watch([activeId, items], ([id]) => {
 		& li[aria-disabled="true"] {
 			opacity: .45;
 			cursor: not-allowed;
+		}
+	}
+
+	@keyframes ui-select-glass {
+		from {
+			background-color: var(--color-input);
 		}
 	}
 }
