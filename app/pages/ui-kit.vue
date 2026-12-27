@@ -11,7 +11,7 @@
 				<div class="kit-content space-y-8">
 					<section
 						class="scroll-mt-6 space-y-3 target:text-accent"
-						v-for="({ id, title, pending }, index) in sections"
+						v-for="({ id, title, links, pending }, index) in sections"
 						:id="id"
 						:key="id"
 					>
@@ -20,27 +20,29 @@
 							{{ title }}
 						</h2>
 
-						<div class="kit-grid grid grid-cols-2 gap-4 text-primary lg:grid-cols-1">
-							<KitPalette v-if="id === 'foundations'" />
+						<div class="grid grid-cols-2 gap-4 text-primary lg:grid-cols-1" v-if="links">
+							<template v-if="id === 'foundations'">
+								<KitPalette />
 
-							<article class="scroll-mt-6 rounded-xl border border-border bg-panel p-5" id="typography" v-if="id === 'foundations'">
-								<h3 class="mb-3 text-sm text-muted">Inter · кириллица и латиница</h3>
-								<p class="text-2xl font-semibold">Задача #128 · Redmine</p>
-								<p class="mt-2">Проверить интерфейс <em>до 18:30</em></p>
+								<article class="scroll-mt-6 rounded-xl border border-border bg-panel p-5" id="typography">
+									<h3 class="mb-3 text-sm text-muted">Inter · кириллица и латиница</h3>
+									<p class="text-2xl font-semibold">Задача #128 · Redmine</p>
+									<p class="mt-2">Проверить интерфейс <em>до 18:30</em></p>
 
-								<UiGlass class="mt-5 inline-block rounded-full bg-accent-soft px-4 py-2 text-sm text-link" tag="span">
-									На проверке
-								</UiGlass>
-							</article>
+									<UiGlass class="mt-5 inline-block rounded-full bg-accent-soft px-4 py-2 text-sm text-link" tag="span">
+										На проверке
+									</UiGlass>
+								</article>
 
-							<KitGlass v-if="id === 'foundations'" />
-							<KitProgress v-if="id === 'foundations'" />
-							<KitSpinner v-if="id === 'foundations'" />
-							<KitBadges v-if="id === 'foundations'" />
-							<KitAvatars v-if="id === 'foundations'" />
-							<KitHeightAnimation v-if="id === 'foundations'" />
+								<KitGlass />
+								<KitProgress />
+								<KitSpinner />
+								<KitBadges />
+								<KitAvatars />
+								<KitHeightAnimation />
+							</template>
 
-							<KitClickable v-model:rounding="rounding" v-if="id === 'controls'" v-slot="{ press }">
+							<KitClickable v-model:rounding="rounding" v-else-if="id === 'controls'" v-slot="{ press }">
 								<KitMagnetic :press />
 								<KitButtons :press />
 								<KitCheckbox />
@@ -53,11 +55,13 @@
 								<KitToast />
 							</KitClickable>
 
-							<KitInput v-if="id === 'forms'" />
-							<KitSelect v-if="id === 'forms'" />
-							<KitCalendar v-if="id === 'forms'" />
-							<KitValidation v-if="id === 'forms'" />
-							<KitModal v-if="id === 'forms'" />
+							<template v-else-if="id === 'forms'">
+								<KitInput />
+								<KitSelect />
+								<KitCalendar />
+								<KitValidation />
+								<KitModal />
+							</template>
 						</div>
 
 						<p class="text-sm text-muted" v-if="pending">К переносу — {{ pending }}</p>

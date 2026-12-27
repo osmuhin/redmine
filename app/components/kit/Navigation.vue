@@ -84,18 +84,16 @@ onMounted(() => {
 		active.value = current?.id ?? ''
 	}
 
-	update()
-	window.addEventListener('scroll', update)
-	window.addEventListener('resize', update)
-	window.addEventListener('resize', revealActiveLink)
-	window.addEventListener('hashchange', update)
+	const controller = new AbortController()
+	const { signal } = controller
 
-	onBeforeUnmount(() => {
-		window.removeEventListener('scroll', update)
-		window.removeEventListener('resize', update)
-		window.removeEventListener('resize', revealActiveLink)
-		window.removeEventListener('hashchange', update)
-	})
+	update()
+	window.addEventListener('scroll', update, { signal })
+	window.addEventListener('resize', update, { signal })
+	window.addEventListener('resize', revealActiveLink, { signal })
+	window.addEventListener('hashchange', update, { signal })
+
+	onBeforeUnmount(() => controller.abort())
 })
 
 </script>

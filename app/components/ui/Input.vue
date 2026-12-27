@@ -3,7 +3,7 @@
 		<label class="ui-field-label" v-if="label" :for="fieldAttrs.id">{{ label }}</label>
 
 		<UiGlass class="ui-field ui-input__box" :glare-angle="7">
-			<div class="ui-input__before" ref="before">
+			<div class="ui-input__before" v-if="$slots.before" ref="before">
 				<slot name="before" />
 			</div>
 
@@ -17,7 +17,7 @@
 
 			<input v-else v-bind="{ ...$attrs, ...fieldAttrs }" v-model="model" ref="control" />
 
-			<div class="ui-input__after" ref="after">
+			<div class="ui-input__after" v-if="$slots.after || error" ref="after">
 				<slot name="after">
 					<Icon class="text-danger" v-if="error" name="heroicons:exclamation-circle" size="18" aria-hidden="true" />
 				</slot>
@@ -53,57 +53,51 @@ function cssSize(value?: number | string) {
 	return typeof value === 'number' ? value + 'px' : value
 }
 
-function growTextarea() {
-	const field = control.value
+function growTextarea(field: HTMLTextAreaElement) {
+	const height = field.scrollHeight
 
-	if (!(field instanceof HTMLTextAreaElement) || field.scrollHeight <= field.clientHeight) return
-
-	field.style.height = field.scrollHeight + 'px'
+	if (height > field.clientHeight) field.style.height = height + 'px'
 }
 
-watch(model, growTextarea, { flush: 'post' })
+watch([control, before, after], ([field, start, end], _, onCleanup) => {
+	if (!field) return
 
-watch(control, (field, _, onCleanup) => {
-	if (!(field instanceof HTMLTextAreaElement)) return
+	const multiline = field instanceof HTMLTextAreaElement
 
-	growTextarea()
+	if (!multiline && !start && !end) return
+
+	if (multiline) {
+		const stop = watch(model, () => growTextarea(field), { immediate: true, flush: 'post' })
+
+		onCleanup(stop)
+	}
 
 	if (typeof ResizeObserver === 'undefined') return
 
-	// Recheck wrapping after the available text width changes.
 	let frame = 0
 
-	const resize = new ResizeObserver(() => {
-		cancelAnimationFrame(frame)
-		frame = requestAnimationFrame(growTextarea)
-	})
-
-	resize.observe(field)
-
-	onCleanup(() => {
-		resize.disconnect()
-		cancelAnimationFrame(frame)
-	})
-})
-
-let observer: ResizeObserver | undefined
-
-onMounted(() => {
-	if (!before.value || !after.value || typeof ResizeObserver === 'undefined') return
-
-	observer = new ResizeObserver(entries => {
+	const observer = new ResizeObserver(entries => {
 		for (const { target, contentRect } of entries) {
-			const side = target === before.value ? 'before' : 'after'
+			if (target === start) field.style.setProperty('--ui-input-before', contentRect.width + 'px')
+			if (target === end) field.style.setProperty('--ui-input-after', contentRect.width + 'px')
+		}
 
-			target.parentElement?.style.setProperty('--ui-input-' + side, contentRect.width + 'px')
+		// После изменения ширины поля или слотов текст может занять больше строк.
+		if (multiline) {
+			cancelAnimationFrame(frame)
+			frame = requestAnimationFrame(() => growTextarea(field))
 		}
 	})
 
-	observer.observe(before.value)
-	observer.observe(after.value)
-})
+	if (start) observer.observe(start)
+	if (end) observer.observe(end)
+	if (multiline) observer.observe(field)
 
-onBeforeUnmount(() => observer?.disconnect())
+	onCleanup(() => {
+		observer.disconnect()
+		cancelAnimationFrame(frame)
+	})
+}, { flush: 'post' })
 
 defineExpose({ focus: () => control.value?.focus() })
 
