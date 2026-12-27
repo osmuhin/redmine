@@ -45,6 +45,7 @@
 							<KitGlass v-if="id === 'foundations'" />
 							<KitProgress v-if="id === 'foundations'" />
 							<KitSpinner v-if="id === 'foundations'" />
+							<KitBadges v-if="id === 'foundations'" />
 							<KitHeightAnimation v-if="id === 'foundations'" />
 
 							<KitClickable v-model:rounding="rounding" v-if="id === 'controls'" v-slot="{ press }">
