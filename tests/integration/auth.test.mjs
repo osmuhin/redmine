@@ -105,6 +105,20 @@ test('Redmine password login through the built Nuxt server', { timeout: 30000 },
 		assert.equal(sessions.size, count - 2)
 	})
 
+	await t.test('the home page takes signed-in users to their tasks and still allows explicit reauthentication', async () => {
+		const cookie = await signIn('returning')
+
+		const open = (path, token) => fetch(url + path, { redirect: 'manual', headers: { cookie: token } })
+
+		const home = await open('/', cookie)
+
+		assert.equal(home.status, 302)
+		assert.equal(home.headers.get('location'), '/tasks')
+		assert.equal((await open('/login', cookie)).status, 200)
+		assert.equal((await post('logout', {}, cookie)).status, 204)
+		assert.equal((await open('/', cookie)).status, 200)
+	})
+
 	await t.test('refuses substituted or expired session data', async () => {
 		const token = await signIn('alice')
 		const other = await signIn('alice')

@@ -2,11 +2,15 @@
 	<section aria-label="Сведения о задаче">
 		<UiTabs class="details relative -mt-2" v-model="current" label="Сведения о задаче" :items="tabs">
 			<template #description>
-				<UiButton class="absolute top-1 right-0 text-sm text-secondary md:static md:mx-auto md:mb-3 md:flex md:text-link" variant="text" icon="pencil">
+				<template v-if="issue">
+					<p class="whitespace-pre-wrap text-body">{{ issue.description || 'Нет описания.' }}</p>
+				</template>
+
+				<UiButton class="absolute top-1 right-0 text-sm text-secondary md:static md:mx-auto md:mb-3 md:flex md:text-link" v-else variant="text" icon="pencil">
 					Редактировать описание
 				</UiButton>
 
-				<div class="text-body">
+				<div class="text-body" v-if="!issue">
 					<p>При авторизации через API часть запросов возвращает 401, хотя токен действителен. Ошибка воспроизводится после обновления сессии и затрагивает интеграции корпоративного портала.</p>
 					<h3 class="mt-5 mb-1 font-semibold text-primary">Ожидаемое поведение</h3>
 					<p>Запросы с действующим токеном проходят без повторного входа.</p>
@@ -17,32 +21,32 @@
 					</UiClickable>
 				</div>
 
-				<div class="mt-5 mb-2 flex items-center gap-3 border-t border-border pt-3 sm:gap-2">
+				<div class="mt-5 mb-2 flex items-center gap-3 border-t border-border pt-3 sm:gap-2" v-if="files.length">
 					<h3 class="text-lg font-semibold">Файлы</h3>
-					<span class="text-sm text-secondary">{{ files.length }}<span class="sm:hidden"> вложения</span></span>
-					<UiButton class="ml-auto text-sm xs:px-2" variant="text" icon="plus">Добавить файл</UiButton>
+					<span class="text-sm text-secondary">{{ files.length }}</span>
+					<UiButton class="ml-auto text-sm xs:px-2" v-if="!issue" variant="text" icon="plus">Добавить файл</UiButton>
 				</div>
 
-				<ul class="grid grid-cols-2 gap-4 sm:grid-cols-1 sm:gap-2.5">
-					<li class="flex items-center gap-3 rounded-(--ui-radius-base) bg-highlight py-3 pr-2 pl-4 inset-ring inset-ring-border xs:gap-2 xs:pl-3" v-for="file in files" :key="file.name">
+				<ul class="grid grid-cols-2 gap-4 sm:grid-cols-1 sm:gap-2.5" v-if="files.length">
+					<li class="flex items-center gap-3 rounded-(--ui-radius-base) bg-highlight py-3 pr-2 pl-4 inset-ring inset-ring-border xs:gap-2 xs:pl-3" v-for="file in files" :key="file.href ?? file.name">
 						<Icon class="shrink-0" :class="file.color" :name="file.icon" size="22" aria-hidden="true" />
 
-						<div class="text-[15px] leading-5 font-semibold">
+						<div class="min-w-0 text-[15px] leading-5 font-semibold wrap-anywhere">
 							{{ file.name }}
-							<div class="mt-1 text-[13px] leading-[18px] font-normal text-secondary">{{ file.size }} · 23 дек. 2026</div>
+							<div class="mt-1 text-[13px] leading-[18px] font-normal text-secondary">{{ file.size }} · {{ file.date }}</div>
 						</div>
 
-						<UiButton class="ml-auto shrink-0 text-base" variant="text" icon="arrow-down-tray" :aria-label="'Скачать ' + file.name" />
+						<UiButton class="ml-auto shrink-0 text-base" variant="text" icon="arrow-down-tray" :href="file.href" :download="file.name" :aria-label="'Скачать ' + file.name" />
 					</li>
 				</ul>
 			</template>
 
 			<template #subtasks>
-				<TasksRelations />
+				<TasksRelations :items="issue?.children" />
 			</template>
 
 			<template #related>
-				<TasksRelations related />
+				<TasksRelations related :items="issue?.related" />
 			</template>
 		</UiTabs>
 	</section>
@@ -50,20 +54,38 @@
 
 <script setup lang="ts">
 
+import type { IssueDetails } from '#shared/types/issue'
+import { taskDate } from '~/utils/taskPreview'
 import { relatedTasks, subtasks } from '~/data/tasks'
+
+const props = defineProps<{ issue?: IssueDetails }>()
 
 const current = ref('description')
 
-const tabs = [
+const tabs = computed(() => [
 	{ value: 'description', label: 'Описание' },
-	{ value: 'subtasks', label: `Подзадачи ${subtasks.length}` },
-	{ value: 'related', label: `Связанные ${relatedTasks.length}` }
-]
+	{ value: 'subtasks', label: `Подзадачи ${props.issue?.children.length ?? subtasks.length}` },
+	{ value: 'related', label: `Связанные ${props.issue?.related.length ?? relatedTasks.length}` }
+])
 
-const files = [
+function fileSize(bytes: number) {
+	if (bytes < 1024) return bytes + ' Б'
+	if (bytes < 1024 * 1024) return Math.ceil(bytes / 1024) + ' КБ'
+
+	return (bytes / (1024 * 1024)).toLocaleString('ru-RU', { maximumFractionDigits: 1 }) + ' МБ'
+}
+
+const files = computed(() => props.issue ? props.issue.attachments.map(file => ({
+	name: file.name,
+	href: '/api/issues/' + props.issue!.id + '/attachments/' + file.id,
+	icon: /\.(png|jpe?g|gif|webp)$/i.test(file.name) ? 'heroicons:photo' : 'heroicons:document-text',
+	color: 'text-link',
+	size: fileSize(file.size),
+	date: taskDate(file.date)
+})) : [
 	{ name: 'auth-error.log', size: '24 КБ', icon: 'heroicons:document-text', color: 'text-link' },
 	{ name: 'api-response.png', size: '146 КБ', icon: 'heroicons:photo', color: 'text-info' }
-]
+].map(file => ({ ...file, href: undefined, date: '23 дек. 2026' })))
 
 </script>
 

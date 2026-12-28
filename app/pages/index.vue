@@ -30,7 +30,20 @@
 import { toTypedSchema } from '@vee-validate/yup'
 import { object, string, type InferType } from 'yup'
 
-definePageMeta({ alias: '/login' })
+definePageMeta({
+	alias: '/login',
+	async middleware(to) {
+		// /login остаётся доступным, если Redmine отклонил запрос при живой локальной сессии.
+		if (to.path !== '/') return
+
+		if (import.meta.server) useResponseHeader('Cache-Control').value = 'private, no-store'
+
+		const { data } = await useFetch('/api/auth/session', { key: 'home-session', retry: 0 })
+
+		if (data.value?.user) return navigateTo('/tasks', { replace: true })
+	}
+})
+
 useHead({ title: 'Вход в Redmine' })
 
 const schema = object({
@@ -45,6 +58,7 @@ const { defineField, handleSubmit, isSubmitting } = useAppForm<InferType<typeof 
 
 const [login, loginProps] = defineField('login')
 const [password, passwordProps] = defineField('password')
+const returnIssue = useRoute().query.issue
 const form = useTemplateRef('form')
 const error = ref('')
 
@@ -74,7 +88,10 @@ const submit = handleSubmit(async values => {
 
 	password.value = ''
 	clearNuxtData(['auth-session', 'my-issues', 'my-time-today'])
-	await navigateTo('/tasks', { replace: true })
+
+	const destination = typeof returnIssue === 'string' && /^[1-9]\d*$/.test(returnIssue) && Number.isSafeInteger(Number(returnIssue)) ? '/tasks/' + returnIssue : '/tasks'
+
+	await navigateTo(destination, { replace: true })
 }, async () => {
 	await nextTick()
 	form.value?.querySelector<HTMLInputElement>('input[aria-invalid="true"]')?.focus()

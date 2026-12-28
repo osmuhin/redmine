@@ -4,11 +4,11 @@
 
 | Адрес | Что можно проверить | Исходник |
 | --- | --- | --- |
-| `/` и `/login` | Вход по паролю Redmine, ошибки, переход на `/tasks`. Выйти можно через [меню профиля](../app/components/workspace/ProfileButton.vue) | [index.vue](../app/pages/index.vue) |
+| `/` и `/login` | При действующей сессии `/` ведёт на `/tasks`. Форма `/login` доступна для повторного входа. При переходе из карточки `/login?issue=123` после входа возвращает на `/tasks/123`. Выход через [меню профиля](../app/components/workspace/ProfileButton.vue) | [index.vue](../app/pages/index.vue) |
 | `/login/yandex/first-login` | Предложение подключить Яндекс ID или пропустить шаг | [first-login.vue](../app/pages/login/yandex/first-login.vue) |
 | `/login/yandex/link-account` | Форма привязки существующего аккаунта Redmine и возврат ко входу | [link-account.vue](../app/pages/login/yandex/link-account.vue) |
-| `/tasks` | После входа — [реальные задачи и время](backend.md#мои-задачи-и-время-за-день). У гостей — [примеры из макета](../app/data/tasks.ts) со ссылкой на карточку #1842. У реальных задач заголовки без ссылок | [index.vue](../app/pages/tasks/index.vue) |
-| `/tasks/1842` | Демонстрационная карточка с описанием, подзадачами, связями и историей. Статус и исполнитель меняются локально до ухода со страницы. При заданном `REDMINE_URL` номер открывает задачу в Redmine. Учёт времени без обработчиков | [1842.vue](../app/pages/tasks/1842.vue) |
+| `/tasks` | После входа — [реальные задачи и время](backend.md#мои-задачи-и-время-за-день). В обоих списках заголовок открывает карточку. У гостей — [примеры из макета](../app/data/tasks.ts) со ссылкой на #1842 | [index.vue](../app/pages/tasks/index.vue) |
+| `/tasks/:id` | [Карточка Redmine](backend.md#карточка-задачи) доступна для чтения. Гость видит макет на `/tasks/1842`, по другим номерам — предложение войти. После входа #1842 загружается из Redmine на общих основаниях | [Карточка](../app/pages/tasks/[id].vue) |
 | `/ui-kit` | Работающие примеры элементов управления, форм и диалогов | [ui-kit.vue](../app/pages/ui-kit.vue) |
 
 [Список задач](../app/pages/tasks/index.vue) ждёт проверки сессии. После входа «Обновить» запрашивает задачи и [время за сегодня](../app/components/workspace/Today.vue) независимо. Смена даты определяется по часам браузера. [Форматирование дат](../app/utils/taskPreview.ts) сохраняет календарный день срока завершения. До уточнения нормы у вошедших пользователей нет индикатора пропусков и плановых часов.
@@ -21,6 +21,7 @@
 | --- | --- |
 | Изменить все экраны входа | [AuthCard](../app/components/auth/Card.vue) отвечает за фон и контейнер, [AuthCredentials](../app/components/auth/Credentials.vue) за поля, [AuthYandexButton](../app/components/auth/YandexButton.vue) за кнопку Яндекса. |
 | Изменить «Мои задачи» | [TasksTable](../app/components/tasks/Table.vue) отображает оба списка. В [WorkspaceHeader](../app/components/workspace/Header.vue) находится шапка, в [ProfileButton](../app/components/workspace/ProfileButton.vue) — кнопка профиля. |
+| Изменить карточку | [TasksSummary](../app/components/tasks/Summary.vue) показывает параметры и прогресс, [TasksDetails](../app/components/tasks/Details.vue) — описание, файлы и вкладки со [связями](../app/components/tasks/Relations.vue). [TasksHistory](../app/components/tasks/History.vue) умеет скрывать изменения, сохраняя комментарии. Номер задачи открывает оригинал в Redmine. |
 | Добавить элемент управления | Реализации лежат в [ui/](../app/components/ui/), демонстрации в [kit/](../app/components/kit/). Подключи пример в шаблоне и в `sections` на [странице UI-kit](../app/pages/ui-kit.vue). |
 | Собрать форму | [Пример с Yup и VeeValidate](../app/components/kit/Validation.vue) показывает `defineField`, передачу `v-model` и `v-bind`, обработку submit и сброс. [useAppForm](../app/composables/useAppForm.ts) начинает показывать ошибки после первой отправки. |
 | Изменить поведение поля | [useFieldAttrs](../app/composables/ui/useFieldAttrs.ts) связывает поле с подсказкой и ошибкой. Логика выбора и дат живёт в [composables/ui/](../app/composables/ui/). |

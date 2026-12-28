@@ -1,19 +1,6 @@
 import type { IssuePreview } from '#shared/types/issue'
 import { redmineList, requireRedmine } from '../redmine/client'
-
-type Named = { name: string }
-
-interface Issue {
-	id: number
-	subject: string
-	project?: Named
-	tracker?: Named
-	status?: Named
-	priority?: Named
-	author?: Named
-	updated_on?: string
-	due_date?: string
-}
+import { issuePreview, type Issue } from '../redmine/preview'
 
 export default defineEventHandler(async event => {
 	const access = requireRedmine(event)
@@ -30,16 +17,7 @@ export default defineEventHandler(async event => {
 	for (const issue of issues) {
 		const group = issue.priority?.name === 'Второстепенная' ? secondary : primary
 
-		group.push({
-			id: issue.id,
-			title: issue.subject,
-			project: issue.project?.name ?? '—',
-			type: issue.tracker?.name ?? '—',
-			status: issue.status?.name ?? '—',
-			author: issue.author?.name ?? '—',
-			updatedOn: issue.updated_on ?? null,
-			dueDate: issue.due_date ?? null
-		})
+		group.push(issuePreview(issue))
 	}
 
 	return { primary, secondary }

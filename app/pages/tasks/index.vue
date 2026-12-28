@@ -49,11 +49,11 @@
 <script setup lang="ts">
 
 import { primaryTasks as demoPrimary, secondaryTasks as demoSecondary } from '~/data/tasks'
-import { localDay, taskPreview } from '~/utils/taskPreview'
+import { taskPreview } from '~/utils/taskPreview'
 
 useHead({ title: 'Мои задачи' })
 
-const today = ref(localDay(new Date()))
+const today = useLocalDay()
 const session = useAuthSession()
 
 const userId = computed(() => session.data.value?.user?.id)
@@ -92,17 +92,5 @@ function reload() {
 
 	return refreshNuxtData(['my-issues', 'my-time-today'])
 }
-
-let timer: ReturnType<typeof setTimeout>
-
-function updateDay() {
-	const now = new Date()
-
-	today.value = localDay(now)
-	timer = setTimeout(updateDay, new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime() - now.getTime())
-}
-
-onMounted(updateDay)
-onBeforeUnmount(() => clearTimeout(timer))
 
 </script>

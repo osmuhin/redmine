@@ -10,33 +10,38 @@
 				Скрыть изменения
 			</UiSwitch>
 
-			<UiButton class="text-sm sm:min-h-11 sm:w-full" variant="secondary" icon="plus">Добавить комментарий</UiButton>
+			<UiButton class="text-sm sm:min-h-11 sm:w-full" v-if="!issue" variant="secondary" icon="plus">Добавить комментарий</UiButton>
 		</div>
 
-		<ol>
-			<li class="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-2 py-5 sm:gap-y-3 sm:py-4" v-for="entry in history" :key="entry.date">
-				<UiAvatar class="row-span-2 size-9 self-start sm:row-span-1" :class="entry.author === 'Мария Соколова' ? 'bg-accent/25 text-link' : 'bg-info/20 text-info'" :name="entry.author" aria-hidden="true" />
+		<p class="pt-4 text-secondary" v-if="!history.length">Нет комментариев.</p>
 
-				<div class="flex items-center gap-3 sm:block">
+		<ol v-else>
+			<li class="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 py-5 sm:gap-y-3 sm:py-4" v-for="entry in history" :key="entry.id">
+				<UiAvatar class="row-span-2 size-9 self-start sm:row-span-1" :class="!issue && entry.author === 'Мария Соколова' ? 'bg-accent/25 text-link' : 'bg-info/20 text-info'" :name="entry.author" aria-hidden="true" />
+
+				<div class="flex flex-wrap items-center gap-3 sm:block">
 					<strong class="font-semibold">{{ entry.author }}</strong>
+					<UiBadge class="text-xs text-warning sm:ml-2" v-if="entry.private">Приватный комментарий</UiBadge>
 					<span class="text-secondary sm:hidden" aria-hidden="true">·</span>
 					<span class="text-[13px] leading-5 text-secondary sm:block">{{ entry.date }}</span>
 				</div>
 
 				<div class="text-body sm:col-span-full">
-					<p>{{ entry.message }}</p>
+					<p class="whitespace-pre-wrap" v-if="entry.message">{{ entry.message }}</p>
 
-					<div class="mt-3 flex items-center gap-3 rounded-(--ui-radius-base) bg-highlight px-4 py-3 text-sm leading-5 font-semibold inset-ring inset-ring-border sm:gap-2 xs:px-2" v-if="entry.change && !hideChanges">
-						<span class="mr-10 font-normal text-secondary sm:mr-auto">Статус</span>
-						{{ entry.change.from }}
-						<Icon name="heroicons:arrow-right" size="16" aria-hidden="true" />
-						{{ entry.change.to }}
-					</div>
+					<template v-if="!hideChanges">
+						<div class="mt-3 flex flex-wrap items-center gap-3 rounded-(--ui-radius-base) bg-highlight px-4 py-3 text-sm leading-5 font-semibold inset-ring inset-ring-border sm:gap-2 xs:px-2" v-for="(change, index) in entry.changes" :key="index">
+							<span class="mr-10 font-normal text-secondary sm:mr-auto">{{ change.label }}</span>
+							<span class="max-w-full min-w-0 whitespace-pre-wrap">{{ change.from }}</span>
+							<Icon class="shrink-0" name="heroicons:arrow-right" size="16" aria-hidden="true" />
+							<span class="max-w-full min-w-0 whitespace-pre-wrap">{{ change.to }}</span>
+						</div>
+					</template>
 				</div>
 			</li>
 		</ol>
 
-		<div class="flex justify-end border-t border-border pt-5 sm:pt-4">
+		<div class="flex justify-end border-t border-border pt-5 sm:pt-4" v-if="!issue">
 			<UiButton class="text-sm sm:min-h-11 sm:w-full" variant="secondary" icon="plus">Добавить комментарий</UiButton>
 		</div>
 	</section>
@@ -44,9 +49,14 @@
 
 <script setup lang="ts">
 
+import type { IssueDetails } from '#shared/types/issue'
+import { taskDate } from '~/utils/taskPreview'
+
+const props = defineProps<{ issue?: IssueDetails }>()
+
 const hideChanges = ref(false)
 
-const history = [
+const demoHistory = [
 	{
 		author: 'Мария Соколова',
 		date: '23 дек. 2026, 10:24',
@@ -60,6 +70,24 @@ const history = [
 	{ author: 'Александр Иванов', date: '21 дек. 2026, 11:05', message: 'В интеграции с порталом появились отказы авторизации после 15–20 минут работы.' },
 	{ author: 'Александр Иванов', date: '21 дек. 2026, 09:16', message: 'Создал задачу' }
 ]
+
+const history = computed(() => {
+	const issue = props.issue
+
+	if (!issue) return demoHistory.map((item, id) => ({
+		...item, id, private: false, changes: item.change ? [{ label: 'Статус', ...item.change }] : []
+	}))
+
+	const entries = issue.journals
+		.filter(item => item.notes.trim() || (!hideChanges.value && item.changes.length))
+		.map(item => ({ ...item, date: taskDate(item.date), message: item.notes }))
+
+	if (!hideChanges.value) entries.push({
+		id: 0, author: issue.author, date: taskDate(issue.createdOn), private: false, notes: '', message: 'Задача создана', changes: []
+	})
+
+	return entries
+})
 
 </script>
 

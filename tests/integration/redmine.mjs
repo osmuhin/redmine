@@ -36,6 +36,47 @@ export async function startFixture(t) {
 		const url = new URL(req.url, 'http://localhost')
 		const key = req.headers['x-redmine-api-key']
 		const as = key?.startsWith('fixture-') ? key.slice(8) : login
+		const detail = url.pathname.match(/^\/rm\/issues\/(\d+)\.json$/)
+
+		if (detail) {
+			requests.push({ as, params: Object.fromEntries(url.searchParams) })
+
+			const id = Number(detail[1])
+
+			if (!as || as === 'another') return res.writeHead(403).end('hidden-field')
+			if (id === 404) return res.writeHead(404).end('hidden-field')
+			if (id === 500) return res.writeHead(302, { location: '/rm/login' }).end()
+			if (id === 501) return res.end(JSON.stringify({ issue: { id: 1842, subject: 'hidden-field' } }))
+			if (id === 502) return res.end(JSON.stringify({ issue: { id, subject: 'Invalid file', attachments: [{ id: 5, filename: '..' }] } }))
+			if (id === 123 || id === 456) return res.end(JSON.stringify({ issue: { id, subject: id === 123 ? 'Child issue' : 'Linked issue' } }))
+
+			const issue = {
+				...issues[0], id, subject: id === 1842 ? 'Actual secondary issue' : 'Primary test issue',
+				project: { id: 12, name: 'Test' }, author: { name: 'Author', api_key: 'hidden-field' },
+				description: 'Real description\n<script>alert(1)</script>', created_on: '2026-01-02T10:00:00Z',
+				assigned_to: { id: 42, name: 'Developer' }, watchers: [{ name: 'Tester' }],
+				done_ratio: 65, estimated_hours: 0, spent_hours: 1.25, custom_fields: [{ id: 4, name: 'Platform', value: ['A', 'B'] }],
+				attachments: [{ id: 5, filename: 'fixture.txt', filesize: 13, content_url: 'https://other.invalid/hidden-field' }],
+				children: [{ id: 123, subject: 'Child issue' }],
+				relations: [{ issue_id: 456, issue_to_id: id, relation_type: 'blocks' }],
+				journals: [{ id: 17, user: { name: 'Tester' }, notes: 'A real note', private_notes: true, created_on: '2026-01-04T10:30:00Z',
+					details: [{ property: 'attr', name: 'status_id', old_value: '1', new_value: '2' }] },
+				{ id: 18, user: { name: 'Developer' }, notes: '', details: [{ property: 'attr', name: 'done_ratio', old_value: '40', new_value: '65' }, { property: 'cf', name: 4, new_value: 'B' }] }]
+			}
+
+			return res.end(JSON.stringify({ issue }))
+		}
+
+		if (url.pathname === '/rm/projects/12.json') return res.end(JSON.stringify({ project: { id: 12, description: 'Live project' } }))
+		if (url.pathname === '/rm/issue_statuses.json') return res.end(JSON.stringify({ issue_statuses: [{ id: 1, name: 'Новая' }, { id: 2, name: 'В работе' }] }))
+		if (url.pathname === '/rm/attachments/download/5/fixture.txt' && as === 'first') return res.end('test document')
+
+		if (url.pathname === '/rm/issues.json' && url.searchParams.has('issue_id')) {
+			return res.end(JSON.stringify({ offset: 0, total_count: 2, issues: [
+				{ id: 123, subject: 'Child issue', status: { name: 'Новая' }, done_ratio: 10 },
+				{ id: 456, subject: 'Linked issue', author: { name: 'Reviewer' } }
+			] }))
+		}
 
 		if (url.pathname === '/rm/time_entries.json') {
 			requests.push({ as, params: Object.fromEntries(url.searchParams) })

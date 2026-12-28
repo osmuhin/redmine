@@ -21,7 +21,7 @@ test('deadlines stay on the supplied calendar day and expire only the next day',
 	assert.equal(issue.overdue, false)
 	assert.equal(taskPreview(task, '2026-01-05').overdue, true)
 	assert.equal(issue.status, 'Согласование')
-	assert.equal(issue.to, undefined)
+	assert.equal(issue.to, '/tasks/1842')
 })
 
 test('missing issue dates do not produce invalid dates or a false overdue flag', () => {

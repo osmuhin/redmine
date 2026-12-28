@@ -13,13 +13,23 @@ export function requireRedmine(event: H3Event) {
 	return access
 }
 
-type Access = ReturnType<typeof requireRedmine>
+export type Access = ReturnType<typeof requireRedmine>
 type Collection = 'issues' | 'time_entries'
 
-// Переход на другую страницу не должен отправить ключ или cookies за пределы Redmine.
-export async function redmineList<T extends { id: number }>(access: Access, collection: Collection, filters: Record<string, string>) {
-	const url = new URL(collection + '.json', access.base)
-	const headers = new Headers({ Accept: 'application/json' })
+export function positiveId(value: string | undefined) {
+	if (!value || !/^[1-9]\d*$/.test(value) || !Number.isSafeInteger(Number(value))) throw createError({ statusCode: 400 })
+
+	return Number(value)
+}
+
+export async function redmineRequest(access: Access, path: string, query: Record<string, string>, signal: AbortSignal) {
+	const url = new URL(path, access.base)
+
+	if (url.origin !== access.base.origin || !url.pathname.startsWith(access.base.pathname)) throw createError({ statusCode: 502 })
+
+	url.search = new URLSearchParams(query).toString()
+
+	const headers = new Headers({ Accept: path.startsWith('attachments/') ? '*/*' : 'application/json' })
 
 	if (access.apiKey) headers.set('X-Redmine-API-Key', access.apiKey)
 	else {
@@ -30,23 +40,35 @@ export async function redmineList<T extends { id: number }>(access: Access, coll
 		headers.set('Cookie', cookie)
 	}
 
+	// Не передаём ключ или cookies при перенаправлении.
+	const response = await fetch(url, { signal, headers, redirect: 'manual' }).catch(() => {
+		throw createError({ statusCode: signal.aborted ? 504 : 502 })
+	})
+
+	if (!response.ok) {
+		await response.body?.cancel()
+		throw createError({ statusCode: [401, 403, 404, 429].includes(response.status) ? response.status : 502 })
+	}
+
+	return response
+}
+
+export async function redmineJson<T>(access: Access, path: string, query: Record<string, string> = {}, signal = AbortSignal.timeout(15000)): Promise<T> {
+	const response = await redmineRequest(access, path, query, signal)
+
+	return response.json().catch(() => {
+		throw createError({ statusCode: 502 })
+	})
+}
+
+export async function redmineList<T extends { id: number }>(access: Access, collection: Collection, filters: Record<string, string>) {
 	const signal = AbortSignal.timeout(15000)
 	const rows = new Map<number, T>()
 	let offset = 0
 
 	do {
-		url.search = new URLSearchParams({ ...filters, limit: '100', offset: String(offset) }).toString()
-
-		const response = await fetch(url, { signal, headers, redirect: 'manual' }).catch(() => {
-			throw createError({ statusCode: signal.aborted ? 504 : 502 })
-		})
-
-		if (!response.ok) {
-			await response.body?.cancel()
-			throw createError({ statusCode: [401, 403, 429].includes(response.status) ? response.status : 502 })
-		}
-
-		const page = await response.json().catch(() => null)
+		const query = { ...filters, limit: '100', offset: String(offset) }
+		const page = await redmineJson<Record<Collection, T[]> & { offset: number; total_count: number }>(access, collection + '.json', query, signal)
 		const items: T[] = page?.[collection]
 
 		if (!Array.isArray(items) || page.offset !== offset || !Number.isSafeInteger(page.total_count) || page.total_count < 0) {
