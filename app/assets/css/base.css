@@ -18,6 +18,11 @@
 		}
 	}
 
+	html,
+	body {
+		background-color: var(--color-canvas);
+	}
+
 	body {
 		cursor: default;
 		line-height: 1;
