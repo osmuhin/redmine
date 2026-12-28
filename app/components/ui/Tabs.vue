@@ -137,7 +137,9 @@ onMounted(() => {
 		}
 
 		@media (prefers-reduced-motion: no-preference) {
-			animation: ui-tabs-in 160ms ease-out;
+			&[data-state="active"] {
+				animation: ui-tabs-in 160ms ease-out;
+			}
 		}
 	}
 

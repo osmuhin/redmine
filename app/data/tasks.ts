@@ -1,6 +1,7 @@
-// Статичные примеры из макета «Мои задачи».
+// Статичные примеры из макетов задач.
 export interface TaskPreview {
 	id: number
+	to?: string
 	title: string
 	project: string
 	type: string
@@ -11,17 +12,42 @@ export interface TaskPreview {
 	overdue?: boolean
 }
 
+export const task1842 = {
+	id: 1842,
+	to: '/tasks/1842',
+	title: 'Исправить авторизацию через API',
+	project: 'Корпоративный портал',
+	type: 'Ошибка',
+	status: 'В работе',
+	author: 'Александр Иванов',
+	updated: '23 дек., 10:24',
+	due: '25 дек. 2026'
+} satisfies TaskPreview
+
+const backupTask = {
+	id: 1793,
+	title: 'Настроить резервное копирование',
+	project: 'Инфраструктура',
+	type: 'Задача',
+	status: 'На проверке',
+	author: 'Иван Петров',
+	updated: '18 дек., 11:30',
+	due: '25 дек. 2026'
+} satisfies TaskPreview
+
+const docsTask = {
+	id: 1776,
+	title: 'Обновить документацию API',
+	project: 'Корпоративный портал',
+	type: 'Задача',
+	status: 'Новая',
+	author: 'Иван Петров',
+	updated: '20 дек., 11:10',
+	due: '30 дек. 2026'
+} satisfies TaskPreview
+
 export const primaryTasks: TaskPreview[] = [
-	{
-		id: 1842,
-		title: 'Исправить авторизацию через API',
-		project: 'Корпоративный портал',
-		type: 'Ошибка',
-		status: 'В работе',
-		author: 'Александр Иванов',
-		updated: '23 дек., 10:24',
-		due: '25 дек. 2026'
-	},
+	task1842,
 	{
 		id: 1836,
 		title: 'Добавить фильтрацию по проектам',
@@ -63,16 +89,7 @@ export const primaryTasks: TaskPreview[] = [
 		updated: '19 дек., 16:08',
 		due: '29 дек. 2026'
 	},
-	{
-		id: 1793,
-		title: 'Настроить резервное копирование',
-		project: 'Инфраструктура',
-		type: 'Задача',
-		status: 'На проверке',
-		author: 'Иван Петров',
-		updated: '18 дек., 11:30',
-		due: '25 дек. 2026'
-	},
+	backupTask,
 	{
 		id: 1782,
 		title: 'Исправить отображение уведомлений',
@@ -87,16 +104,7 @@ export const primaryTasks: TaskPreview[] = [
 ]
 
 export const secondaryTasks: TaskPreview[] = [
-	{
-		id: 1776,
-		title: 'Обновить документацию API',
-		project: 'Корпоративный портал',
-		type: 'Задача',
-		status: 'Новая',
-		author: 'Иван Петров',
-		updated: '20 дек., 11:10',
-		due: '30 дек. 2026'
-	},
+	docsTask,
 	{
 		id: 1764,
 		title: 'Улучшить логирование ошибок',
@@ -136,3 +144,13 @@ export const secondaryTasks: TaskPreview[] = [
 		due: '30 дек. 2026'
 	}
 ]
+
+export const relatedTasks = [
+	{ ...backupTask, relation: 'Блокируется задачей' },
+	{ ...docsTask, relation: 'Связана с' }
+]
+
+export const subtasks = [
+	{ id: 1843, title: 'Проверить обновление токена', status: 'В работе', assignee: 'Мария Соколова', due: '24 дек. 2026', progress: 50 },
+	{ id: 1844, title: 'Добавить регрессионные тесты API', status: 'Новая', assignee: 'Иван Петров', due: '25 дек. 2026', progress: 0 }
+] as const

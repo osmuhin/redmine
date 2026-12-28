@@ -30,6 +30,12 @@ useHead({
 })
 
 if (import.meta.server) {
+	const redmine = URL.parse(process.env.REDMINE_URL ?? '')
+
+	if (redmine?.protocol === 'https:' || redmine?.protocol === 'http:') {
+		useState('redmineBase', () => redmine.origin + redmine.pathname.replace(/\/+$/, ''))
+	}
+
 	useHead({
 		link: [
 			{

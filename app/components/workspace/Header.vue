@@ -4,18 +4,24 @@
 			<nav
 				class="menu flex min-w-0 flex-1 items-center gap-1 overflow-x-auto whitespace-nowrap motion-safe:scroll-smooth lg:ml-3 lg:min-h-[60px] xs:ml-1"
 				ref="menu"
+				:class="{ 'lg:hidden': $slots.mobile }"
 				aria-label="Основная навигация"
 				@scroll="updateFade"
 			>
 				<UiClickable
-					class="min-h-10 shrink-0 rounded-(--ui-radius-lg) px-3.5 text-[15px] font-medium text-secondary hover:bg-highlight hover:text-primary focus-visible:-outline-offset-2 aria-[current]:bg-white/12 aria-[current]:font-semibold aria-[current]:text-primary xl:px-2.5 lg:px-4 lg:text-sm xs:px-2.5"
+					class="flex min-h-10 shrink-0 items-center rounded-(--ui-radius-lg) px-3.5 text-[15px] font-medium text-secondary hover:bg-highlight hover:text-primary focus-visible:-outline-offset-2 aria-[current]:bg-white/12 aria-[current]:font-semibold aria-[current]:text-primary xl:px-2.5 lg:px-4 lg:text-sm xs:px-2.5"
 					v-for="section in sections"
 					:key="section"
+					:to="section === 'Мои задачи' ? '/tasks' : undefined"
 					:aria-current="section === 'Мои задачи' ? 'page' : undefined"
 				>
 					{{ section }}
 				</UiClickable>
 			</nav>
+
+			<div class="mr-3 hidden min-w-0 flex-1 items-center gap-2 lg:flex xs:mr-1 xs:gap-1" v-if="$slots.mobile">
+				<slot name="mobile" />
+			</div>
 
 			<WorkspaceProfileButton class="hidden lg:flex" />
 

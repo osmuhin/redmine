@@ -28,12 +28,13 @@
 					<td class="task-id font-medium text-secondary">#{{ task.id }}</td>
 
 					<th class="subject text-[17px] leading-[23px] font-semibold text-pretty text-primary" scope="row">
-						{{ task.title }}
+						<NuxtLink class="hover:text-link" v-if="task.to" :to="task.to">{{ task.title }}</NuxtLink>
+						<template v-else>{{ task.title }}</template>
 						<span class="mt-1 block text-sm leading-5 font-normal text-secondary">{{ task.project }} · {{ task.type }}</span>
 					</th>
 
 					<td class="lg:col-start-2 lg:row-start-1 lg:justify-self-end">
-						<UiBadge class="text-xs leading-4 saturate-65" :class="statusColors[task.status]">{{ task.status }}</UiBadge>
+						<TasksStatus :status="task.status" />
 					</td>
 
 					<td class="meta lg:pr-2">
@@ -73,13 +74,6 @@
 import type { TaskPreview } from '~/data/tasks'
 
 defineProps<{ tasks: TaskPreview[]; labelledby: string; secondary?: boolean }>()
-
-const statusColors = {
-	'В работе': 'bg-emerald-500/15 text-success',
-	'Новая': 'bg-sky-500/15 text-info',
-	'На проверке': 'bg-violet-500/18 text-accent',
-	'Отложена': 'bg-amber-500/15 text-warning'
-}
 
 </script>
 
