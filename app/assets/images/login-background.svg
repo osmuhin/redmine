@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 1000">
+	<defs>
+		<filter id="silk" color-interpolation-filters="sRGB">
+			<feGaussianBlur stdDeviation="16.666"/>
+		</filter>
+		<linearGradient id="middle" gradientUnits="userSpaceOnUse" x1="-180" y1="55.13" x2="1580" y2="1000.85">
+			<stop stop-color="#080808"/>
+			<stop offset=".48" stop-color="#28294b"/>
+			<stop offset=".72" stop-color="#171a31"/>
+			<stop offset="1" stop-color="#080808"/>
+		</linearGradient>
+		<linearGradient id="top" gradientUnits="userSpaceOnUse" x1="-100" y1="740.63" x2="1540" y2="-93.29">
+			<stop stop-color="#080808"/>
+			<stop offset=".45" stop-color="#36334e"/>
+			<stop offset=".7" stop-color="#161727"/>
+			<stop offset="1" stop-color="#080808"/>
+		</linearGradient>
+		<linearGradient id="bottom" href="#top" x1="-100" y1="1201.01" x2="1550" y2="410.35"/>
+	</defs>
+	<g opacity=".7" filter="url(#silk)">
+		<path fill="url(#middle)" d="M-180 800.68 C220 190.16 420 710.6 810 350.3 C1200 -10.01 1350 40.03 1580 90.08 L1580 340.29 C1100 220.19 1000 800.68 590 680.57 C180 560.47 120 980.83 -180 1000.85 L-180 800.68Z"/>
+		<path fill="url(#top)" d="M-100 540.46 C260 90.08 560 490.41 880 130.11 C1200 -230.19 1370 -70.06 1540 30.03 L1540 120.1 C1170 10.01 1040 430.36 710 370.31 C380 310.26 240 250.21 -100 740.63 L-100 540.46Z"/>
+		<path fill="url(#bottom)" d="M-100 1080.91 C330 650.55 650 1030.87 1000 650.55 C1350 270.23 1350 510.43 1550 410.35 L1550 650.55 C1220 650.55 1140 1040.88 760 940.8 C380 840.71 300 1080.91 -100 1201.01 L-100 1080.91Z"/>
+	</g>
+</svg>

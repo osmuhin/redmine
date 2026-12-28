@@ -147,6 +147,13 @@ defineExpose({ focus: () => control.value?.focus() })
 			min-width: 0;
 			padding: 10px 14px;
 			color: var(--color-primary);
+			color-scheme: dark;
+
+			/* Перекрываем фон автозаполнения и его предпросмотра, сохраняя рамку поля. */
+			&:not([autocomplete="off"]) {
+				box-shadow: inset 0 0 0 1000px var(--color-input);
+				clip-path: inset(1px round calc(var(--ui-input-radius, var(--ui-radius-base)) - 1px));
+			}
 		}
 
 		&:has(> .ui-input__before:not(:empty)) > :is(input, textarea) {
@@ -172,8 +179,10 @@ defineExpose({ focus: () => control.value?.focus() })
 		}
 
 		&:has(> textarea) {
+			--ui-input-radius: min(var(--ui-radius-base), 20px);
+
 			align-items: flex-start;
-			border-radius: min(var(--ui-radius-base), 20px);
+			border-radius: var(--ui-input-radius);
 
 			& > :is(.ui-input__before, .ui-input__after) {
 				margin-top: 10px;

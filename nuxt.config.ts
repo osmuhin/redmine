@@ -17,5 +17,10 @@ export default defineNuxtConfig({
 	app: {
 		rootId: 'app'
 	},
-	modules: ['@nuxt/icon']
+	modules: ['@nuxt/icon'],
+	icon: {
+		customCollections: [
+			{ prefix: 'brand', dir: './app/assets/icons/brand' }
+		]
+	}
 })
