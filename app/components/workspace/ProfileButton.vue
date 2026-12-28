@@ -2,8 +2,40 @@
 	<div class="items-center gap-3 lg:mr-2 lg:gap-2 xs:mr-0">
 		<span class="h-6 w-px bg-border-strong" />
 
-		<UiClickable class="grid place-items-center rounded-full lg:size-11" aria-label="Профиль">
+		<UiDropdown v-if="session?.user" align="end" :items="[{ id: 'logout', label: 'Выйти', icon: 'arrow-right-on-rectangle' }]" @select="logout">
+			<UiClickable class="grid place-items-center rounded-full lg:size-11" :aria-label="'Профиль ' + session.user.name" :disabled="pending">
+				<UiAvatar class="size-9 bg-linear-to-br from-[#64566f] to-[#41364e] text-sm text-primary" :name="session.user.name" />
+			</UiClickable>
+		</UiDropdown>
+
+		<UiClickable class="grid place-items-center rounded-full lg:size-11" v-else aria-label="Войти в Redmine" to="/login">
 			<UiAvatar class="size-9 bg-linear-to-br from-[#64566f] to-[#41364e] text-sm text-primary" name="Д" />
 		</UiClickable>
 	</div>
 </template>
+
+<script setup lang="ts">
+
+import { useToastManager } from 'reka-ui'
+
+const { data: session } = useFetch('/api/auth/session', { key: 'auth-session', server: false, dedupe: 'defer' })
+const pending = ref(false)
+const toast = useToastManager()
+
+async function logout() {
+	if (pending.value) return
+
+	pending.value = true
+
+	try {
+		await $fetch('/api/auth/logout', { method: 'POST', body: {}, retry: 0 })
+		clearNuxtData('auth-session')
+		await navigateTo('/login', { replace: true })
+	} catch {
+		toast.add({ status: 'error', title: 'Не удалось выйти', description: 'Проверьте соединение и повторите попытку.' })
+	} finally {
+		pending.value = false
+	}
+}
+
+</script>

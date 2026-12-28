@@ -1,0 +1,143 @@
+import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { DatabaseSync } from 'node:sqlite'
+import { test } from 'node:test'
+import { startFixture } from './redmine.mjs'
+
+test('Redmine password login through the built Nuxt server', { timeout: 30000 }, async t => {
+	const { url, database, sessions } = await startFixture(t)
+
+	function post(path, body, cookie = '', origin = url) {
+		return fetch(url + '/api/auth/' + path, {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json', origin, cookie },
+			body: JSON.stringify(body)
+		})
+	}
+
+	async function session(cookie) {
+		const response = await fetch(url + '/api/auth/session', { headers: { cookie } })
+
+		assert.match(response.headers.get('cache-control'), /no-store/)
+
+		return response.json()
+	}
+
+	async function signIn(login, previous) {
+		const response = await post('login', { login, password: ' pass+& ' }, previous)
+
+		assert.equal(response.status, 200)
+		assert.deepEqual(await response.json(), { user: { id: 42, name: 'Test User' } })
+
+		const cookies = response.headers.getSetCookie()
+
+		assert.equal(cookies.length, 1)
+		assert.match(cookies[0], /HttpOnly/i)
+		assert.match(cookies[0], /SameSite=Lax/i)
+		assert.doesNotMatch(cookies[0], /_redmine_session|private-test-key/)
+
+		return cookies[0].split(';')[0]
+	}
+
+	await t.test('rejects invalid input, foreign origins, a repeated login form, MFA and inconsistent identity', async () => {
+		for (const [login, password, status, origin] of [
+			['', 'a', 400],
+			['test', 123, 400],
+			['test', ' pass+& ', 403, 'https://other.invalid'],
+			['test', 'bad', 401],
+			['mfa', ' pass+& ', 403],
+			['mismatch', ' pass+& ', 502],
+			['redirect', ' pass+& ', 502]
+		]) {
+			const res = await post('login', { login, password }, '', origin)
+
+			assert.equal(res.status, status, login)
+			assert.equal(res.headers.get('set-cookie'), null)
+			assert.doesNotMatch(await res.text(), /private-test-key|authenticity_token|pass\+|_redmine_session/)
+		}
+
+		const db = new DatabaseSync(database, { readOnly: true })
+
+		for (const table of ['users', 'redmine_credentials', 'sessions']) assert.equal(db.prepare('SELECT count(*) AS n FROM ' + table).get().n, 0)
+		db.close()
+	})
+
+	await t.test('rotates tokens, isolates devices, encrypts stored secrets and logs out only one session', async () => {
+		const first = await signIn(' test ')
+		const active = sessions.size
+		const second = await signIn('test', first)
+
+		assert.equal(sessions.size, active)
+
+		const other = await signIn('basic')
+
+		assert.notEqual(first, second)
+		assert.deepEqual(await session(first), { user: null })
+		assert.deepEqual(await session(second), { user: { id: 42, name: 'Test User' } })
+
+		const db = new DatabaseSync(database)
+
+		t.after(() => db.close())
+
+		const rows = db.prepare('SELECT * FROM sessions').all()
+
+		assert.equal(rows.length, 2)
+
+		const credentials = db.prepare('SELECT encrypted_data FROM redmine_credentials').all()
+
+		assert.equal(credentials.length, 1)
+		assert.doesNotMatch(Buffer.from(credentials[0].encrypted_data).toString(), / pass\+& |private-test-key|basic/)
+
+		for (const row of rows) {
+			assert.doesNotMatch(Buffer.from(row.encrypted_cookies).toString(), /_redmine_session|Test User/)
+			assert.notEqual(Buffer.from(row.token_hash).toString('base64url'), second.split('=')[1])
+		}
+
+		assert.equal((await post('logout', {}, second, 'https://other.invalid')).status, 403)
+
+		const count = sessions.size
+
+		assert.equal((await post('logout', {}, second)).status, 204)
+		assert.equal(sessions.size, count - 1)
+		assert.deepEqual(await session(second), { user: null })
+		assert.equal((await session(other)).user.id, 42)
+		assert.equal((await post('logout', {}, other)).status, 204)
+		assert.equal(sessions.size, count - 2)
+	})
+
+	await t.test('refuses substituted or expired session data', async () => {
+		const token = await signIn('alice')
+		const other = await signIn('alice')
+		const db = new DatabaseSync(database)
+
+		t.after(() => db.close())
+
+		const hash = cookie => createHash('sha256').update(cookie.split('=')[1]).digest()
+
+		db.prepare('UPDATE sessions SET encrypted_cookies = (SELECT encrypted_cookies FROM sessions WHERE token_hash = ?) WHERE token_hash = ?').run(hash(token), hash(other))
+		assert.equal((await session(token)).user.id, 42)
+		assert.deepEqual(await session(other), { user: null })
+		db.exec('UPDATE sessions SET created_at=1, expires_at=2')
+		assert.deepEqual(await session(token), { user: null })
+		assert.deepEqual(await session(other), { user: null })
+	})
+
+	await t.test('local logout works even when Redmine returns an error', async () => {
+		const cookie = await signIn('offline')
+
+		assert.equal((await post('logout', {}, cookie)).status, 204)
+		assert.deepEqual(await session(cookie), { user: null })
+	})
+
+	await t.test('rejects repeated attempts per login without blocking other users', async () => {
+		for (let i = 0; i < 6; i++) {
+			assert.equal((await post('login', { login: 'rate', password: 'bad' })).status, 401)
+		}
+
+		const blocked = await post('login', { login: ' RATE ', password: 'bad' })
+
+		assert.equal(blocked.status, 429)
+		assert.ok(Number(blocked.headers.get('retry-after')) > 0)
+		assert.equal((await post('login', { login: 'other', password: 'bad' })).status, 401)
+	})
+})

@@ -1,10 +1,10 @@
 # Интерфейс Redmine
 
-Страницы входа пока без серверных обработчиков. Правила работы с компонентами собраны в [app/AGENTS.md](../app/AGENTS.md).
+Для входа по паролю нужна [настройка сервера](backend.md#вход-по-паролю). Страницы Яндекс ID и макеты задач доступны без входа. Правила работы с компонентами собраны в [app/AGENTS.md](../app/AGENTS.md).
 
 | Адрес | Что можно проверить | Исходник |
 | --- | --- | --- |
-| `/` и `/login` | Одна форма входа, видимость пароля, автозаполнение | [index.vue](../app/pages/index.vue) |
+| `/` и `/login` | Вход по паролю Redmine, ошибки, переход на `/tasks`. Выйти можно через [меню профиля](../app/components/workspace/ProfileButton.vue) | [index.vue](../app/pages/index.vue) |
 | `/login/yandex/first-login` | Предложение подключить Яндекс ID или пропустить шаг | [first-login.vue](../app/pages/login/yandex/first-login.vue) |
 | `/login/yandex/link-account` | Форма привязки существующего аккаунта Redmine и возврат ко входу | [link-account.vue](../app/pages/login/yandex/link-account.vue) |
 | `/tasks` | «Мои задачи» с [примерами из макета](../app/data/tasks.ts). Таблицы на десктопе и карточки на телефоне. Создание задач и учёт времени пока без обработчиков | [tasks.vue](../app/pages/tasks.vue) |

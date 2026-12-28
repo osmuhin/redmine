@@ -1,0 +1,112 @@
+import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto'
+import type { DatabaseSync } from 'node:sqlite'
+import type { Credentials, loginRedmine, WebSession } from './redmine.ts'
+
+export const sessionLifetime = 7 * 24 * 60 * 60
+const keyVersion = 1
+
+export function authConfig() {
+	const base = new URL(process.env.REDMINE_URL || '')
+	const key = Buffer.from(process.env.AUTH_ENCRYPTION_KEY || '', 'base64')
+
+	if (!base.pathname.endsWith('/')) base.pathname += '/'
+	if (base.username || base.password || base.search || base.hash || key.length !== 32) throw new Error('Invalid auth configuration')
+	if (base.protocol !== 'https:' && !isLocalHttp(base)) throw new Error('Redmine requires HTTPS')
+
+	return { base, key }
+}
+
+export function isLocalHttp(url: URL) {
+	return url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
+}
+
+type Config = ReturnType<typeof authConfig>
+
+function tokenHash(token: string) {
+	return createHash('sha256').update(token).digest()
+}
+
+function seal(config: Config, scope: string, value: unknown) {
+	const nonce = randomBytes(12)
+	const cipher = createCipheriv('aes-256-gcm', config.key, nonce)
+
+	cipher.setAAD(Buffer.from(config.base.href + ':' + scope))
+
+	const encrypted = Buffer.concat([cipher.update(JSON.stringify(value), 'utf8'), cipher.final()])
+
+	return Buffer.concat([nonce, cipher.getAuthTag(), encrypted])
+}
+
+export function createSession(db: DatabaseSync, config: Config, credentials: Credentials, login: Awaited<ReturnType<typeof loginRedmine>>, previous?: string) {
+	const token = randomBytes(32).toString('base64url')
+	const hash = tokenHash(token)
+	const { id, name } = login.user
+	const secrets = seal(config, 'credentials:' + id, { ...credentials, apiKey: login.apiKey })
+	const cookies = seal(config, 'session:' + id + ':' + hash.toString('hex'), { name, cookies: login.cookies })
+
+	db.exec('BEGIN IMMEDIATE')
+
+	try {
+		db.prepare('INSERT INTO users (redmine_user_id) VALUES (?) ON CONFLICT DO NOTHING').run(id)
+
+		const userId = db.prepare('SELECT id FROM users WHERE redmine_user_id = ?').get(id)?.id
+
+		if (typeof userId !== 'number') throw new Error('Missing local user')
+
+		db.prepare(`
+			INSERT INTO redmine_credentials (user_id, encrypted_data, key_version) VALUES (?, ?, ?)
+			ON CONFLICT(user_id) DO UPDATE SET encrypted_data = excluded.encrypted_data, key_version = excluded.key_version, status = 'active'
+		`).run(userId, secrets, keyVersion)
+
+		db.prepare('DELETE FROM sessions WHERE expires_at <= unixepoch()').run()
+
+		if (previous) revokeSession(db, previous)
+
+		db.prepare(`
+			INSERT INTO sessions (token_hash, user_id, method, expires_at, encrypted_cookies, key_version)
+			VALUES (?, ?, 'redmine', unixepoch() + ?, ?, ?)
+		`).run(hash, userId, sessionLifetime, cookies, keyVersion)
+
+		db.exec('COMMIT')
+
+		return token
+	} catch (error) {
+		if (db.isTransaction) db.exec('ROLLBACK')
+
+		throw error
+	}
+}
+
+export function readSession(db: DatabaseSync, token?: string) {
+	if (!token || !/^[\w-]{43}$/.test(token)) return null
+
+	const hash = tokenHash(token)
+
+	const row = db.prepare(`
+		SELECT users.redmine_user_id, sessions.encrypted_cookies FROM sessions JOIN users ON users.id = sessions.user_id
+		WHERE token_hash = ? AND expires_at > unixepoch() AND key_version = ?
+	`).get(hash, keyVersion)
+
+	if (!row || !(row.encrypted_cookies instanceof Uint8Array)) return null
+
+	try {
+		const { key, base } = authConfig()
+		const id = Number(row.redmine_user_id)
+		const data = row.encrypted_cookies
+		const cipher = createDecipheriv('aes-256-gcm', key, data.subarray(0, 12))
+
+		cipher.setAAD(Buffer.from(base.href + ':session:' + id + ':' + hash.toString('hex')))
+		cipher.setAuthTag(data.subarray(12, 28))
+
+		const json = Buffer.concat([cipher.update(data.subarray(28)), cipher.final()])
+		const { name, cookies }: WebSession = JSON.parse(json.toString())
+
+		return { user: { id, name }, cookies, base }
+	} catch {
+		return null
+	}
+}
+
+export function revokeSession(db: DatabaseSync, token: string) {
+	db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(tokenHash(token))
+}

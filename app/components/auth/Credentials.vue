@@ -1,14 +1,29 @@
 <template>
 	<div class="credentials">
-		<UiInput label="Логин" placeholder="Введите логин" autocomplete="username" enterkeyhint="next" autocapitalize="none" spellcheck="false" />
+		<UiInput
+			v-model="login"
+			v-bind="loginProps"
+			label="Логин"
+			placeholder="Введите логин"
+			autocomplete="username"
+			enterkeyhint="next"
+			autocapitalize="none"
+			spellcheck="false"
+			required
+			:readonly="busy"
+		/>
 
 		<UiInput
 			class="mt-6"
+			v-model="password"
+			v-bind="passwordProps"
 			label="Пароль"
 			:type="showPassword ? 'text' : 'password'"
 			placeholder="Введите пароль"
 			autocomplete="current-password"
 			enterkeyhint="done"
+			required
+			:readonly="busy"
 		>
 			<template #after>
 				<UiClickable
@@ -25,6 +40,15 @@
 </template>
 
 <script setup lang="ts">
+
+defineProps<{
+	loginProps?: { error?: string }
+	passwordProps?: { error?: string }
+	busy?: boolean
+}>()
+
+const login = defineModel<string>('login')
+const password = defineModel<string>('password')
 
 const showPassword = ref(false)
 
