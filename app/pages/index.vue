@@ -73,7 +73,7 @@ const submit = handleSubmit(async values => {
 	}
 
 	password.value = ''
-	clearNuxtData('auth-session')
+	clearNuxtData(['auth-session', 'my-issues', 'my-time-today'])
 	await navigateTo('/tasks', { replace: true })
 }, async () => {
 	await nextTick()

@@ -18,7 +18,7 @@
 
 import { useToastManager } from 'reka-ui'
 
-const { data: session } = useFetch('/api/auth/session', { key: 'auth-session', server: false, dedupe: 'defer' })
+const { data: session } = useAuthSession()
 const pending = ref(false)
 const toast = useToastManager()
 
@@ -29,7 +29,7 @@ async function logout() {
 
 	try {
 		await $fetch('/api/auth/logout', { method: 'POST', body: {}, retry: 0 })
-		clearNuxtData('auth-session')
+		clearNuxtData(['auth-session', 'my-issues', 'my-time-today'])
 		await navigateTo('/login', { replace: true })
 	} catch {
 		toast.add({ status: 'error', title: 'Не удалось выйти', description: 'Проверьте соединение и повторите попытку.' })

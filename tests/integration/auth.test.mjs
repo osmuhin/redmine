@@ -34,7 +34,7 @@ test('Redmine password login through the built Nuxt server', { timeout: 30000 },
 		assert.equal(cookies.length, 1)
 		assert.match(cookies[0], /HttpOnly/i)
 		assert.match(cookies[0], /SameSite=Lax/i)
-		assert.doesNotMatch(cookies[0], /_redmine_session|private-test-key/)
+		assert.doesNotMatch(cookies[0], /_redmine_session|fixture-/)
 
 		return cookies[0].split(';')[0]
 	}
@@ -53,7 +53,7 @@ test('Redmine password login through the built Nuxt server', { timeout: 30000 },
 
 			assert.equal(res.status, status, login)
 			assert.equal(res.headers.get('set-cookie'), null)
-			assert.doesNotMatch(await res.text(), /private-test-key|authenticity_token|pass\+|_redmine_session/)
+			assert.doesNotMatch(await res.text(), /fixture-|authenticity_token|pass\+|_redmine_session/)
 		}
 
 		const db = new DatabaseSync(database, { readOnly: true })
@@ -86,7 +86,7 @@ test('Redmine password login through the built Nuxt server', { timeout: 30000 },
 		const credentials = db.prepare('SELECT encrypted_data FROM redmine_credentials').all()
 
 		assert.equal(credentials.length, 1)
-		assert.doesNotMatch(Buffer.from(credentials[0].encrypted_data).toString(), / pass\+& |private-test-key|basic/)
+		assert.doesNotMatch(Buffer.from(credentials[0].encrypted_data).toString(), / pass\+& |fixture-|basic/)
 
 		for (const row of rows) {
 			assert.doesNotMatch(Buffer.from(row.encrypted_cookies).toString(), /_redmine_session|Test User/)

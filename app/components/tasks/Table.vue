@@ -2,7 +2,7 @@
 	<div class="task-list" :class="{ 'is-secondary': secondary }">
 		<table class="w-full table-fixed border-separate text-left text-sm leading-5 text-body lg:block" :aria-labelledby="labelledby">
 			<colgroup class="lg:hidden">
-				<col class="w-[72px]" />
+				<col :class="tasks.some(task => task.id > 9999) ? 'w-[92px]' : 'w-[72px]'" />
 				<col />
 			</colgroup>
 
@@ -33,7 +33,7 @@
 						<span class="mt-1 block text-sm leading-5 font-normal text-secondary">{{ task.project }} · {{ task.type }}</span>
 					</th>
 
-					<td class="lg:col-start-2 lg:row-start-1 lg:justify-self-end">
+					<td class="min-w-0 lg:col-start-2 lg:row-start-1 lg:max-w-full lg:justify-self-end">
 						<TasksStatus :status="task.status" />
 					</td>
 

@@ -37,6 +37,17 @@ function seal(config: Config, scope: string, value: unknown) {
 	return Buffer.concat([nonce, cipher.getAuthTag(), encrypted])
 }
 
+function unseal<T>(config: Config, scope: string, data: Uint8Array): T {
+	const cipher = createDecipheriv('aes-256-gcm', config.key, data.subarray(0, 12))
+
+	cipher.setAAD(Buffer.from(config.base.href + ':' + scope))
+	cipher.setAuthTag(data.subarray(12, 28))
+
+	const json = Buffer.concat([cipher.update(data.subarray(28)), cipher.final()])
+
+	return JSON.parse(json.toString())
+}
+
 export function createSession(db: DatabaseSync, config: Config, credentials: Credentials, login: Awaited<ReturnType<typeof loginRedmine>>, previous?: string) {
 	const token = randomBytes(32).toString('base64url')
 	const hash = tokenHash(token)
@@ -90,18 +101,32 @@ export function readSession(db: DatabaseSync, token?: string) {
 	if (!row || !(row.encrypted_cookies instanceof Uint8Array)) return null
 
 	try {
-		const { key, base } = authConfig()
+		const config = authConfig()
 		const id = Number(row.redmine_user_id)
-		const data = row.encrypted_cookies
-		const cipher = createDecipheriv('aes-256-gcm', key, data.subarray(0, 12))
+		const { name, cookies } = unseal<WebSession>(config, 'session:' + id + ':' + hash.toString('hex'), row.encrypted_cookies)
 
-		cipher.setAAD(Buffer.from(base.href + ':session:' + id + ':' + hash.toString('hex')))
-		cipher.setAuthTag(data.subarray(12, 28))
+		return { user: { id, name }, cookies, base: config.base }
+	} catch {
+		return null
+	}
+}
 
-		const json = Buffer.concat([cipher.update(data.subarray(28)), cipher.final()])
-		const { name, cookies }: WebSession = JSON.parse(json.toString())
+export function readRedmineAccess(db: DatabaseSync, token?: string) {
+	const session = readSession(db, token)
 
-		return { user: { id, name }, cookies, base }
+	if (!session) return null
+
+	const row = db.prepare(`
+		SELECT encrypted_data FROM redmine_credentials JOIN users ON users.id = user_id
+		WHERE redmine_user_id = ? AND key_version = ? AND status = 'active'
+	`).get(session.user.id, keyVersion)
+
+	if (!(row?.encrypted_data instanceof Uint8Array)) return null
+
+	try {
+		const { apiKey } = unseal<{ apiKey?: string }>(authConfig(), 'credentials:' + session.user.id, row.encrypted_data)
+
+		return { base: session.base, cookies: session.cookies, apiKey, userId: session.user.id }
 	} catch {
 		return null
 	}

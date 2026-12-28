@@ -25,7 +25,7 @@
 
 			<WorkspaceProfileButton class="hidden lg:flex" />
 
-			<UiClickable class="flex min-h-[42px] w-[268px] items-center gap-1.5 rounded-(--ui-radius-base) bg-[#25232e] px-3 text-sm text-body inset-ring inset-ring-accent/15 lg:mt-[13px] lg:min-h-[46px] lg:w-full lg:gap-3 lg:px-3.5 xs:gap-2 xs:px-3">
+			<UiClickable class="flex min-h-[42px] w-[268px] items-center gap-1.5 rounded-(--ui-radius-base) bg-[#25232e] px-3 text-sm text-body inset-ring inset-ring-accent/15 lg:mt-[13px] lg:min-h-[46px] lg:w-full lg:gap-3 lg:px-3.5 xs:gap-2 xs:px-3" v-if="demo">
 				<Icon class="shrink-0 text-accent" name="heroicons:clock" size="20" aria-hidden="true" />
 				Сегодня
 				<strong class="mx-1 text-[15px] font-semibold whitespace-nowrap text-primary lg:mx-2 xs:mx-0">5:15 / 8:00</strong>
@@ -33,10 +33,12 @@
 				<Icon name="heroicons:chevron-down" size="14" aria-hidden="true" />
 			</UiClickable>
 
+			<slot v-else name="today" />
+
 			<WorkspaceProfileButton class="flex lg:hidden" />
 		</div>
 
-		<div class="mt-3.5 flex min-h-10 items-center gap-3 rounded-(--ui-radius-lg) bg-[#2b211b] px-4 text-sm leading-5 text-warning inset-ring inset-ring-warning/20 lg:mt-2 lg:gap-2 lg:px-3 md:text-[13px] xs:gap-1.5 xs:px-2 xs:text-xs">
+		<div class="mt-3.5 flex min-h-10 items-center gap-3 rounded-(--ui-radius-lg) bg-[#2b211b] px-4 text-sm leading-5 text-warning inset-ring inset-ring-warning/20 lg:mt-2 lg:gap-2 lg:px-3 md:text-[13px] xs:gap-1.5 xs:px-2 xs:text-xs" v-if="demo">
 			<span class="grid size-5 shrink-0 place-items-center rounded-full bg-warning/15 font-semibold" aria-hidden="true">!</span>
 			<strong class="font-semibold text-[#ffd09b]">Не хватает 8 ч 30 мин</strong>
 			<span class="ml-3 border-l border-warning/25 pl-5 text-[#dbb898] md:hidden">Вчера — 30 мин <span class="mx-4">·</span> 18 декабря — 8 ч</span>
@@ -50,6 +52,8 @@
 </template>
 
 <script setup lang="ts">
+
+withDefaults(defineProps<{ demo?: boolean }>(), { demo: true })
 
 const sections = ['Мои задачи', 'Трудозатраты', 'Превышения', 'Обучение', 'Консультации']
 const menu = useTemplateRef('menu')

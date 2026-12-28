@@ -1,6 +1,6 @@
 # Redmine · карта проекта
 
-Вход по логину и паролю использует Redmine и SQLite. Макеты задач, страницы Яндекс ID и UI-kit пока открываются без входа во всех окружениях. Для работы над вёрсткой аккаунт не нужен.
+После входа по паролю на `/tasks` видны назначенные пользователю открытые задачи Redmine и учтённое за сегодня время. Гостям доступны макет списка и карточка-пример. Для работы над вёрсткой аккаунт не нужен.
 
 | Задача | Что открыть |
 | --- | --- |
@@ -9,6 +9,7 @@
 | Изменить схему БД или личные настройки | [SQLite и миграции](storage.md) |
 | Подключить Redmine и определить методы API | [Схема интеграции и проект API](superpowers/specs/2026-12-28-redmine-integration-design.md) |
 | Настроить и проверить вход по паролю | [Авторизация на сервере](backend.md#вход-по-паролю) |
+| Изменить выборку задач и подсчёт часов | [Мои задачи и время за день](backend.md#мои-задачи-и-время-за-день) |
 | Спроектировать привязку Яндекс ID или автовход | [Сценарии авторизации](superpowers/specs/2026-12-28-auth-design.md) |
 | Работать с историей задачи и веб-формами | [Комментарии](superpowers/specs/2026-12-28-comments-design.md) |
 | Реализовать таймер или списание времени | [Учёт времени](superpowers/specs/2026-12-28-time-tracking-design.md) |
@@ -33,7 +34,7 @@ pnpm dev
 | --- | --- |
 | `pnpm format:check` | [Локальный форматтер](../format-client.mjs) проверяет Vue, CSS, JS и TS без перезаписи файлов. Markdown он пропускает. |
 | `node --test tests/*.test.mjs` | [Тесты](../tests/) SQLite, форм, доступности полей, календаря, выбора и форматтера. Можно передать один файл, например `node --test tests/database.test.mjs`. |
-| `pnpm build` и затем `node --test tests/integration/auth.test.mjs` | [Вход и выход](../tests/integration/auth.test.mjs) на локальной сборке с имитацией Redmine и временной SQLite. |
+| `pnpm build` и затем `node --test tests/integration/*.test.mjs` | [Вход и выход](../tests/integration/auth.test.mjs), [задачи и время](../tests/integration/issues.test.mjs) на локальной сборке с имитацией Redmine и временной SQLite. |
 | `pnpm exec tsc --noEmit -p .nuxt/tsconfig.server.json` | Типы серверного кода после `nuxt prepare` или сборки. |
 | `pnpm build` и затем `pnpm preview` | Сборка Nuxt и её локальный просмотр. |
 

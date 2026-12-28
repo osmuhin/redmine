@@ -5,7 +5,7 @@ export interface TaskPreview {
 	title: string
 	project: string
 	type: string
-	status: 'В работе' | 'Новая' | 'На проверке' | 'Отложена'
+	status: string
 	author: string
 	updated: string
 	due?: string
