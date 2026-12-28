@@ -21,3 +21,5 @@
 @custom-variant md (@media (max-width: 48rem));
 @custom-variant sm (@media (max-width: 40rem));
 @custom-variant xs (@media (max-width: 23rem));
+
+@custom-variant compact-landscape (@media (min-width: 35rem) and (max-width: 64rem) and (max-height: 36rem));
