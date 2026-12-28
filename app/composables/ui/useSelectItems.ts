@@ -15,10 +15,11 @@ interface SelectGroup<T> {
 
 export type SelectItems<T> = readonly SelectGroup<T>[] | readonly T[]
 
-function isGrouped<T extends SelectItem>(items: SelectItems<T>): items is readonly SelectGroup<T>[] {
-	const first = items[0]
+function isGrouped<T extends SelectItem>(items: SelectItems<T>, grouped?: boolean): items is readonly SelectGroup<T>[] {
+	if (grouped !== undefined) return grouped
+	if (!items.length) return false
 
-	return !!first && 'items' in first && Array.isArray(first.items)
+	return items.every(item => 'items' in item && Array.isArray(item.items))
 }
 
 /**
@@ -46,14 +47,18 @@ function rankItems<T extends SelectItem>(items: readonly T[], query: string) {
 }
 
 /** Формирует список для отображения и управляет подсветкой без изменения выбранного значения. */
-export function useSelectItems<T extends SelectItem>(getItems: () => SelectItems<T>, model: Ref<T['id'] | null>) {
+export function useSelectItems<T extends SelectItem>(
+	getItems: () => SelectItems<T>,
+	model: Ref<T['id'] | null>,
+	options: { grouped?: boolean } = {}
+) {
 	const query = ref('')
 	const highlightedId = shallowRef<T['id'] | null>(null)
 
 	const all = computed(() => {
 		const source = getItems()
 
-		return isGrouped(source) ? source.flatMap(group => group.items) : source
+		return isGrouped(source, options.grouped) ? source.flatMap(group => group.items) : source
 	})
 
 	// Выбранный вариант должен оставаться в поле, даже если его нет в результатах поиска.
@@ -64,7 +69,7 @@ export function useSelectItems<T extends SelectItem>(getItems: () => SelectItems
 	const groups = computed<readonly SelectGroup<T>[]>(() => {
 		const source = getItems()
 
-		if (!query.value.trim() && isGrouped(source)) return source.filter(group => group.items.length)
+		if (!query.value.trim() && isGrouped(source, options.grouped)) return source.filter(group => group.items.length)
 
 		return items.value.length ? [{ items: items.value }] : []
 	})
@@ -94,5 +99,5 @@ export function useSelectItems<T extends SelectItem>(getItems: () => SelectItems
 		highlight(choices[index]!)
 	}
 
-	return { query, selected, items, groups, active, resetSearch, highlight, move }
+	return { query, selected, items, groups, enabled, active, resetSearch, highlight, move }
 }

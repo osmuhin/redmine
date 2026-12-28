@@ -10,11 +10,11 @@ interface SelectControls {
 
 /** Связывает выбор варианта с нативным поповером, клавиатурой и фокусом. */
 export function useSelectMenu<T extends SelectItem>(
-	props: { items: SelectItems<T>; disabled?: boolean; searchable?: boolean },
+	props: { items: SelectItems<T>; grouped?: boolean; disabled?: boolean; searchable?: boolean },
 	model: Ref<T['id'] | null>,
 	{ trigger, panel, search, listId }: SelectControls
 ) {
-	const { query, selected, items, groups, active, resetSearch, highlight, move } = useSelectItems(() => props.items, model)
+	const { query, selected, enabled, groups, active, resetSearch, highlight, move } = useSelectItems(() => props.items, model, props)
 	const open = ref(false)
 
 	// Для aria-activedescendant нужны разные DOM-идентификаторы у числа 1 и строки "1".
@@ -100,6 +100,13 @@ export function useSelectMenu<T extends SelectItem>(
 		cleanup(() => document.removeEventListener('keydown', resumeSearch))
 	}, { flush: 'post' })
 
+	watch(() => props.searchable, searchable => {
+		if (searchable || !open.value) return
+
+		resetSearch()
+		trigger.value?.focus({ preventScroll: true })
+	})
+
 	watch(() => props.disabled, disabled => {
 		if (disabled && open.value) close(false)
 	})
@@ -111,7 +118,7 @@ export function useSelectMenu<T extends SelectItem>(
 	}
 
 	// Наведение меняет подсветку, но не должно двигать список под курсором.
-	watch([open, items, query], scrollToActive, { flush: 'post' })
+	watch([open, enabled, query], scrollToActive, { flush: 'post' })
 
 	return { open, query, selected, groups, active, activeId, itemId, highlight, choose, onToggle, onKeydown }
 }

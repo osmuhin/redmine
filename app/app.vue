@@ -18,6 +18,12 @@ import { provideModalStack } from '~/composables/ui/useModalStack'
 
 const activeModal = provideModalStack()
 
+watch(activeModal, () => {
+	const focused = document.activeElement
+
+	if (focused instanceof HTMLElement && focused.closest('.ui-toast-viewport')) focused.blur()
+})
+
 // Nuxt может встроить стили компонентов раньше основного CSS Tailwind.
 useHead({
 	style: [{ textContent: '@layer properties, theme, base, components, utilities;', tagPriority: 'critical' }]

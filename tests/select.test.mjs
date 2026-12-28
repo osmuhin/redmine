@@ -97,3 +97,12 @@ test('a group with its own id still exposes its children as selectable items', (
 	assert.deepEqual(items.value, people)
 	assert.deepEqual(groups.value, source)
 })
+
+test('flat options can have their own items arrays', () => {
+	const source = [{ id: 1, label: 'A', items: [] }, { id: 2, label: 'B', items: [] }]
+	const mixed = [source[0], people[0]]
+
+	assert.deepEqual(useSelectItems(() => mixed, ref(null)).groups.value, [{ items: mixed }])
+	assert.deepEqual(useSelectItems(() => source, ref(1), { grouped: false }).groups.value, [{ items: source }])
+	assert.deepEqual(useSelectItems(() => source, ref(1), { grouped: true }).groups.value, [])
+})

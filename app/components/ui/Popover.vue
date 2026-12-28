@@ -45,7 +45,9 @@ watch(open, (shown, _, cleanup) => {
 	if (!menu) return
 
 	if (shown) {
-		syncOrigin()
+		const frame = requestAnimationFrame(syncOrigin)
+
+		cleanup(() => cancelAnimationFrame(frame))
 	} else if (menu.hasAttribute('data-closing')) {
 		// При быстром повторном открытии старый переход может завершиться уже во время нового закрытия.
 		let cancelled = false

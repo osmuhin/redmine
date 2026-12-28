@@ -1,5 +1,5 @@
 <template>
-	<main class="kit min-h-screen bg-canvas px-6 py-8 text-primary sm:px-4" :data-rounding="rounding">
+	<main class="kit min-h-screen bg-canvas px-6 py-8 text-primary sm:px-4">
 		<div class="mx-auto max-w-6xl">
 			<h1 class="mb-8 text-2xl font-semibold">
 				Redmine <span class="mx-2 text-muted">/</span> UI-kit
@@ -78,9 +78,12 @@
 
 <script setup lang="ts">
 
-useHead({ title: 'UI-kit · Redmine', htmlAttrs: { lang: 'ru' } })
-
 const rounding = ref<'soft' | 'full'>('soft')
+
+useHead({
+	title: 'UI-kit · Redmine',
+	htmlAttrs: { lang: 'ru', 'data-rounding': rounding }
+})
 
 const sections: { id: string; title: string; pending?: string; links?: Record<string, string> }[] = [
 	{

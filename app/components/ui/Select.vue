@@ -103,6 +103,7 @@ const props = defineProps({
 	name: String,
 	label: { type: String, required: true },
 	items: { type: Array as PropType<SelectItems<Item>>, required: true },
+	grouped: { type: Boolean, default: undefined },
 	disabled: Boolean,
 	searchable: Boolean,
 	clearable: Boolean,

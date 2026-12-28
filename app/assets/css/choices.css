@@ -61,4 +61,17 @@
 	.ui-radio input[aria-invalid="true"] + .ui-radio__indicator {
 		box-shadow: inset 0 0 0 1px var(--color-danger);
 	}
+
+	@media (forced-colors: active) {
+		.ui-checkbox__box,
+		.ui-radio__indicator,
+		.ui-switch__track {
+			outline: 1px solid CanvasText;
+		}
+
+		.ui-radio__indicator::before,
+		.ui-switch__track::before {
+			border: 2px solid CanvasText;
+		}
+	}
 }

@@ -6,7 +6,7 @@
 					{{ item.label }}
 				</TabsTrigger>
 
-				<TabsIndicator class="ui-tabs__indicator" v-if="active" />
+				<TabsIndicator class="ui-tabs__indicator" v-if="active" ref="indicator" />
 			</TabsList>
 		</div>
 
@@ -39,6 +39,7 @@ watchEffect(() => {
 })
 
 const viewport = useTemplateRef('viewport')
+const indicator = useTemplateRef('indicator')
 
 function revealActive() {
 	const container = viewport.value
@@ -53,7 +54,10 @@ function revealActive() {
 	else if (rect.right > bounds.right) container.scrollLeft += rect.right - bounds.right
 }
 
-watch(active, revealActive, { flush: 'post' })
+watch([active, () => props.items.findIndex(item => item === active.value)], () => {
+	revealActive()
+	indicator.value?.updateIndicatorStyle()
+}, { flush: 'post' })
 
 onMounted(() => {
 	const observer = new ResizeObserver(revealActive)

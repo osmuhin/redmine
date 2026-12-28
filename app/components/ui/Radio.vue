@@ -3,11 +3,12 @@
 		<input
 			class="sr-only"
 			v-bind="$attrs"
-			v-model="model"
 			type="radio"
 			:name
 			:value
+			:checked="model === value"
 			:disabled
+			@change="model = value"
 		/>
 
 		<UiGlass class="ui-radio__indicator" tag="span" aria-hidden="true" />

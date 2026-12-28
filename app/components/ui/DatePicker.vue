@@ -11,6 +11,7 @@
 			<DateFieldRoot
 				class="ui-date-picker__segments"
 				v-slot="{ segments }"
+				:key="time ? 'datetime' : 'date'"
 				v-bind="fieldAttrs"
 				:model-value="date"
 				:granularity="time ? 'minute' : 'day'"
@@ -58,6 +59,7 @@
 			role="dialog"
 			:aria-labelledby="labelId"
 			@update:open="toggle"
+			@toggle="focusDay"
 			@keydown.esc.stop.prevent="close"
 		>
 			<template v-if="currentDay">
@@ -65,7 +67,6 @@
 					v-slot="{ grid, weekDays }"
 					:key="session"
 					:model-value="day"
-					initial-focus
 					locale="ru-RU"
 					:week-starts-on="1"
 					weekday-format="short"
@@ -173,6 +174,14 @@ function toggle(shown: boolean) {
 
 	// Пересоздаём сетку при открытии, чтобы при закрытии она оставалась видна до конца перехода.
 	session.value++
+}
+
+function focusDay() {
+	if (!open.value) return
+
+	const day = popover.value?.element?.querySelector('.ui-date-picker__day[tabindex="0"]')
+
+	if (day instanceof HTMLElement) day.focus({ preventScroll: true })
 }
 
 function close() {

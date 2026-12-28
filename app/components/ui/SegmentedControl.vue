@@ -12,7 +12,16 @@
 			/>
 
 			<label class="relative min-w-0" v-for="item in items" :key="item.value">
-				<input class="sr-only" v-model="model" type="radio" :name :value="item.value" :disabled="item.disabled" />
+				<input
+					class="sr-only"
+					type="radio"
+					:name
+					:value="item.value"
+					:checked="model === item.value"
+					:disabled="item.disabled"
+					@change="model = item.value"
+				/>
+
 				<span class="ui-segment">{{ item.label }}</span>
 			</label>
 		</div>
