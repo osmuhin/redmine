@@ -52,6 +52,7 @@
 								<KitTooltip />
 								<KitDropdown />
 								<KitTabs />
+								<KitAlert />
 								<KitToast />
 							</KitClickable>
 
@@ -117,6 +118,7 @@ const sections: { id: string; title: string; pending?: string; links?: Record<st
 			tooltip: 'UiTooltip',
 			dropdown: 'UiDropdown',
 			tabs: 'UiTabs',
+			alert: 'UiAlert',
 			toast: 'UiToast'
 		}
 	},

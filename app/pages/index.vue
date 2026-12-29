@@ -7,9 +7,12 @@
 
 			<AuthCredentials v-model:login="login" v-model:password="password" :login-props :password-props :busy="isSubmitting" />
 
-			<div class="mt-8 compact-landscape:mt-0 compact-landscape:self-end">
-				<p class="mb-3 text-sm text-danger" v-if="error" role="alert">{{ error }}</p>
-				<UiButton class="w-full text-[15px] font-medium" type="submit" size="lg" :loading="isSubmitting">Войти</UiButton>
+			<div class="compact-landscape:self-end">
+				<UiAlert class="mt-5 compact-landscape:mt-0 compact-landscape:mb-2 compact-landscape:px-3 compact-landscape:py-1.5" type="error" :show="!!error">
+					{{ error }}
+				</UiAlert>
+
+				<UiButton class="mt-8 w-full text-[15px] font-medium compact-landscape:mt-0" type="submit" size="lg" :loading="isSubmitting">Войти</UiButton>
 
 				<p class="mt-3 text-center text-xs leading-4 text-secondary">Для повторного входа приложение сохранит пароль Redmine в зашифрованном виде.</p>
 
