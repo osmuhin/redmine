@@ -12,6 +12,17 @@ export interface TaskPreview {
 	overdue?: boolean
 }
 
+export const demoProjectResources = [
+	'Сайт: https://portal.example.org/',
+	'Тестовая площадка: https://test.portal.example.org/',
+	'*Тип клиента:* А',
+	'CMS – 1С-Битрикс 25.0',
+	'"Макет в Figma":https://design.example.org/portal',
+	'"Sugar":https://crm.example.org/portal',
+	'Файловый сервер: /projects/portal',
+	'Тип выкладки: по гиту'
+].join('\n')
+
 export const task1842 = {
 	id: 1842,
 	to: '/tasks/1842',

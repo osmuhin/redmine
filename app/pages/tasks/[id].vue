@@ -44,37 +44,29 @@
 
 			<TasksSummary :issue />
 
-			<section v-if="demo" aria-labelledby="project-title">
-				<div class="mb-4 flex items-center gap-5 border-b border-border pb-4 sm:justify-between sm:gap-2">
-					<h2 class="shrink-0 text-xl leading-7 font-semibold sm:text-lg" id="project-title">О проекте</h2>
+			<TasksProject v-if="demo || issue?.projectDescription" :key="userId" :project="task.project" :user-id="userId">
+				<TasksTextile v-if="issue" :text="issue.projectDescription" />
 
-					<UiClickable class="flex items-center gap-1.5 border-l border-border-strong pl-5 font-semibold hover:text-link sm:border-0 sm:pl-0 sm:text-right sm:text-sm sm:leading-5 sm:font-medium sm:text-link">
-						{{ task.project }}
-						<span class="hidden sm:flex"><Icon name="heroicons:arrow-up-right" size="15" aria-hidden="true" /></span>
-					</UiClickable>
-				</div>
+				<template v-else>
+					<div class="mb-5 flex flex-wrap gap-x-6 text-[15px] font-medium text-link sm:gap-x-4 sm:gap-y-1 sm:text-sm sm:leading-[22px]">
+						<UiClickable class="hover:underline" v-for="link in projectLinks" :key="link">{{ link }}</UiClickable>
+					</div>
 
-				<div class="mb-5 flex flex-wrap gap-x-6 text-[15px] font-medium text-link sm:gap-x-4 sm:gap-y-1 sm:text-sm sm:leading-[22px]">
-					<UiClickable class="hover:underline" v-for="link in projectLinks" :key="link">{{ link }}</UiClickable>
-				</div>
+					<TasksTextile class="mb-5" :text="demoProjectResources" />
 
-				<div class="text-body/85">
-					<p>Портал объединяет сервисы для сотрудников и руководителей.</p>
+					<div class="text-body/85">
+						<p>Портал объединяет сервисы для сотрудников и руководителей.</p>
 
-					<ol class="mb-5 list-inside list-decimal">
-						<li>Сотрудник создаёт заявку, прикладывает документы и следит за её статусом.</li>
-						<li>Руководитель согласует заявки своего отдела и может назначать заместителя на время отпуска.</li>
-					</ol>
+						<ol class="mb-5 list-inside list-decimal">
+							<li>Сотрудник создаёт заявку, прикладывает документы и следит за её статусом.</li>
+							<li>Руководитель согласует заявки своего отдела и может назначать заместителя на время отпуска.</li>
+						</ol>
 
-					<p>Портал работает на 1С-Битрикс 25.0. Доступы к рабочему сайту и тестовой площадке хранятся в Sugar. После проверки изменения выкладывают в /var/www/portal/current.</p>
-					<p>Для входа используется SSO. Данные сотрудников поступают из 1С, заявки передаются в Redmine. Подключены Битрикс24, чат UIS, СБИС и уведомления по почте.</p>
-				</div>
-			</section>
-
-			<section v-else-if="issue?.projectDescription" aria-labelledby="project-title">
-				<h2 class="mb-4 border-b border-border pb-4 text-xl leading-7 font-semibold sm:text-lg" id="project-title">О проекте · {{ issue.project }}</h2>
-				<TasksTextile :text="issue.projectDescription" />
-			</section>
+						<p>Портал работает на 1С-Битрикс 25.0. Доступы к рабочему сайту и тестовой площадке хранятся в Sugar. После проверки изменения выкладывают в /var/www/portal/current.</p>
+						<p>Для входа используется SSO. Данные сотрудников поступают из 1С, заявки передаются в Redmine. Подключены Битрикс24, чат UIS, СБИС и уведомления по почте.</p>
+					</div>
+				</template>
+			</TasksProject>
 
 			<TasksDetails :issue />
 			<TasksHistory :issue />
@@ -85,7 +77,7 @@
 <script setup lang="ts">
 
 import { parsePositiveId } from '#shared/utils/id'
-import { task1842 } from '~/data/tasks'
+import { demoProjectResources, task1842 } from '~/data/tasks'
 
 definePageMeta({
 	/** Использует путь как ключ страницы, чтобы при переходе к другой задаче создать карточку заново. */
@@ -143,7 +135,7 @@ function retry() {
 
 useHead(() => ({ title: issue.value || demo.value ? `Задача #${id} — ${task.value.title}` : `Задача #${id}` }))
 
-const projectLinks = ['Проект в Canape CRM', 'portal.example.org', 'test.portal.example.org', 'Макет в Figma', 'Задача с оценкой #1827']
+const projectLinks = ['Проект в Canape CRM', 'Задача с оценкой #1827']
 
 </script>
 
