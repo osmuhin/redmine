@@ -1,8 +1,8 @@
 import type { SQLOutputValue } from 'node:sqlite'
 import { readAuthBody, requireAuthPost, requireRecentPassword, sessionCookie } from '#server/auth/http'
-import { logoutRedmine } from '#server/auth/redmine'
 import { readWebSession } from '#server/auth/sessions'
 import { clearFlow } from '#server/auth/yandexFlow'
+import { logoutRedmine } from '#server/redmine/auth'
 
 export default defineEventHandler(async event => {
 	const { options } = requireAuthPost(event)

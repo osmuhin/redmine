@@ -1,6 +1,6 @@
 import type { H3Event } from 'h3'
+import { loginRedmine, logoutRedmine, RedmineAuthError } from '#server/redmine/auth'
 import { limitLogins, sessionCookie, type cookieOptions } from './http'
-import { loginRedmine, logoutRedmine, RedmineAuthError } from './redmine'
 import { authConfig, createSession, readSession, sessionLifetime, type StoredCredentials, type SignInGrant } from './sessions'
 import { clearFlow } from './yandexFlow'
 

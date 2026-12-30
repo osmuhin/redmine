@@ -51,6 +51,7 @@ test('Redmine password login through the built Nuxt server', { timeout: 30000 },
 			['mfa', ' pass+& ', 403],
 			['basic-no-key', ' pass+& ', 502],
 			['basic-blank-key', ' pass+& ', 502],
+			['foreign-profile', ' pass+& ', 502],
 			['mismatch', ' pass+& ', 502],
 			['redirect', ' pass+& ', 502]
 		]) {

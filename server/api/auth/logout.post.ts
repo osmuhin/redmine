@@ -1,7 +1,7 @@
 import { requireAuthPost, sessionCookie } from '#server/auth/http'
-import { logoutRedmine } from '#server/auth/redmine'
 import { readSession, revokeSession } from '#server/auth/sessions'
 import { clearFlow } from '#server/auth/yandexFlow'
+import { logoutRedmine } from '#server/redmine/auth'
 
 /**
  * Отзывает локальную сессию и удаляет cookie браузера до обращения к Redmine.

@@ -41,6 +41,17 @@ export function isHtml(type?: string | null) {
 	return mime === 'text/html' || mime === 'application/xhtml+xml'
 }
 
+/** Разрешает только адреса внутри каталога установки Redmine без встроенных реквизитов. */
+export function localUrl(base: URL, path: string) {
+	const url = URL.parse(path, base)
+
+	if (!url || url.origin !== base.origin || !url.pathname.startsWith(base.pathname) || url.username || url.password) {
+		throw new RedmineError(502, 'invalid_url')
+	}
+
+	return url
+}
+
 type Params = Record<string, string | number | undefined>
 type Collection = 'issues' | 'time_entries' | 'projects' | 'memberships'
 
@@ -61,18 +72,8 @@ export function transport(access: Access) {
 	const { base, apiKey } = access
 	const jar = CookieJar.deserializeSync(access.cookies)
 
-	/**
-	 * Разрешает путь относительно каталога установки Redmine.
-	 * Отклоняет смену источника, выход за пределы каталога и адреса со встроенными реквизитами.
-	 */
 	function local(path: string) {
-		const url = new URL(path, base)
-
-		if (url.origin !== base.origin || !url.pathname.startsWith(base.pathname) || url.username || url.password) {
-			throw new RedmineError(502, 'invalid_url')
-		}
-
-		return url
+		return localUrl(base, path)
 	}
 
 	/**
@@ -239,7 +240,7 @@ export function transport(access: Access) {
 		} while (true)
 	}
 
-	return { request, json, list, write, local }
+	return { base, request, json, list, write, local }
 }
 
 export type Transport = ReturnType<typeof transport>

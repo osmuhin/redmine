@@ -477,6 +477,26 @@ test('current user identity must match the session and excludes the upstream key
 	await assert.rejects(rm.currentUser(), { statusCode: 403 })
 })
 
+test('current user rejects malformed REST profiles before returning any fields', async t => {
+	let user
+	const rm = client(t, () => Response.json({ user }))
+
+	for (user of [null, { id: '42' }, { id: 0 }, { id: 42, firstname: { name: 'Test' } }]) {
+		await assert.rejects(rm.currentUser(), { statusCode: 502, code: 'invalid_response' })
+	}
+})
+
+test('comment permissions accept a trailing slash only for the signed-in user', async t => {
+	let href = '/rm/users/42/'
+
+	const rm = client(t, () => new Response(`<div id="loggedas"><a href="${href}">Test</a></div>
+		<form id="issue-form" action="/rm/issues/7"><textarea name="issue[notes]"></textarea></form>`))
+
+	assert.equal((await rm.comments.permissions(7)).canAdd, true)
+	href = '/rm/users/43/'
+	await assert.rejects(rm.comments.permissions(7), { statusCode: 403, code: 'wrong_account' })
+})
+
 test('never accepts a login page in place of a successful REST write', async t => {
 	const rm = client(t, () => new Response('<form>Sign in</form>', { headers: { 'Content-Type': 'text/html' } }))
 

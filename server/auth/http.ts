@@ -1,6 +1,6 @@
 import type { H3Event } from 'h3'
+import type { Credentials } from '#server/redmine/auth'
 import { isLocalHttp, readSession } from './sessions'
-import type { Credentials } from './redmine'
 
 export const sessionCookie = 'redmine_wrapper'
 

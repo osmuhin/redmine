@@ -1,5 +1,6 @@
 import { parse } from 'node-html-parser'
 import { CookieJar, type SerializedCookieJar } from 'tough-cookie'
+import { currentUserPath, getWebUserId, parseCurrentUser } from './user.ts'
 
 export type Credentials = { login: string; password: string }
 export type WebSession = { name: string; cookies: SerializedCookieJar }
@@ -89,7 +90,7 @@ function webClient(base: URL, jar: CookieJar, timeout: number) {
 	 * @returns Профиль с проверенным ID либо `null`, если REST отклонил cookies с кодом 401.
 	 */
 	async function current(basic?: Credentials) {
-		const url = new URL('users/current.json', base)
+		const url = new URL(currentUserPath, base)
 		const headers = new Headers({ Accept: 'application/json' })
 
 		if (basic) {
@@ -110,18 +111,14 @@ function webClient(base: URL, jar: CookieJar, timeout: number) {
 			throw new RedmineAuthError([401, 403, 429].includes(response.status) ? response.status : 502)
 		}
 
-		const { user } = await response.json()
-
-		if (!Number.isSafeInteger(user?.id) || user.id <= 0) {
-			throw new RedmineAuthError()
-		}
+		const profile = parseCurrentUser(await response.json())
 
 		// Ответ REST с отказом или отдельной Basic-авторизацией может сбросить рабочую веб-сессию.
 		if (!basic) {
 			for (const cookie of response.headers.getSetCookie()) jar.setCookieSync(cookie, url.href, { ignoreError: true })
 		}
 
-		return user
+		return profile
 	}
 
 	return { open, current }
@@ -162,18 +159,22 @@ export async function loginRedmine(base: URL, credentials: Credentials) {
 		throw new RedmineAuthError(401)
 	}
 
-	const profile = html.querySelector('#loggedas a[href]')?.getAttribute('href')
-	const webId = profile && new URL(profile, base).pathname.match(/\/users\/(\d+)\/?$/)?.[1]
-
-	const webUser = await web.current()
-	let user = webUser
+	const webId = getWebUserId(html, base)
+	const webProfile = await web.current()
+	let profile = webProfile
 
 	// На старой установке REST может не принимать cookies. Сначала нужен подтверждённый веб-вход.
-	if (!user && webId && !credentials.login.includes(':')) {
-		user = await web.current(credentials)
+	if (!profile && webId !== null && !credentials.login.includes(':')) {
+		profile = await web.current(credentials)
 	}
 
-	if (!user || (webId && Number(webId) !== user.id) || !jar.getCookieStringSync(base.href)) {
+	if (!profile || !jar.getCookieStringSync(base.href)) {
+		throw new RedmineAuthError()
+	}
+
+	const { user, apiKey } = profile
+
+	if (webId !== null && webId !== user.id) {
 		throw new RedmineAuthError()
 	}
 
@@ -181,17 +182,15 @@ export async function loginRedmine(base: URL, credentials: Credentials) {
 		throw new RedmineAuthError()
 	}
 
-	const apiKey = typeof user.api_key === 'string' ? user.api_key.trim() || undefined : undefined
-
 	// После входа Basic не повторяется. Для следующих REST-запросов нужен рабочий способ авторизации.
-	if (!webUser && !apiKey) {
+	if (!webProfile && !apiKey) {
 		throw new RedmineAuthError()
 	}
 
 	const name = [user.firstname, user.lastname].filter(Boolean).join(' ').trim() || credentials.login
 
 	return {
-		user: { id: Number(user.id), name },
+		user: { id: user.id, name },
 		cookies: jar.serializeSync(),
 		apiKey
 	}

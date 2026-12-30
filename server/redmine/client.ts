@@ -1,6 +1,7 @@
 import { commentClient } from './comments.ts'
 import { discardBody, isHtml, RedmineError, transport, validId, type Access } from './transport.ts'
 import type { Detail, IssueFields, IssueFilters, Membership, Named, NewTimeEntry, Project, Relation, RelationType, TimeEntry, TimeFields, TimeFilters, Upload } from './types.ts'
+import { currentUserPath, parseCurrentUser } from './user.ts'
 
 /**
  * Проверяет, что Redmine вернул объект с положительным целочисленным ID.
@@ -84,14 +85,13 @@ export function createRedmineClient(access: Access) {
 	 * @throws RedmineError с кодом `wrong_account`, если Redmine ответил от имени другого пользователя.
 	 */
 	async function currentUser() {
-		const data = await http.json<{ user: { id: number; login: string; firstname: string; lastname: string } }>('users/current.json')
-		const { id, login, firstname, lastname } = resource(data?.user)
+		const { user } = parseCurrentUser(await http.json(currentUserPath))
 
-		if (id !== access.userId) {
+		if (user.id !== access.userId) {
 			throw new RedmineError(403, 'wrong_account')
 		}
 
-		return { id, login, firstname, lastname }
+		return user
 	}
 
 	/**

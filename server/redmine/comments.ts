@@ -3,6 +3,7 @@ import { parse } from 'node-html-parser'
 import { editFields, journalActions, normalize } from './journal-form.ts'
 import { discardBody, RedmineError, validId, type Transport } from './transport.ts'
 import type { Detail, Journal } from './types.ts'
+import { getWebUserId } from './user.ts'
 
 type Comment = Journal & { notes: string }
 type Original = Pick<Comment, 'id' | 'notes' | 'private_notes'>
@@ -60,13 +61,13 @@ export function commentClient(http: Transport, userId: number, getIssue: (id: nu
 		const path = 'issues/' + validId(id)
 		const response = await http.request(path, { web: {} })
 		const html = parse(await response.text())
-		const profile = html.querySelector('#loggedas a[href]')?.getAttribute('href')
+		const webId = getWebUserId(html, http.base)
 
-		if (!profile) {
+		if (webId === null) {
 			throw new RedmineError(401, 'web_session_expired')
 		}
 
-		if (http.local(profile).pathname !== http.local('users/' + userId).pathname) {
+		if (webId !== userId) {
 			throw new RedmineError(403, 'wrong_account')
 		}
 

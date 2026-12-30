@@ -1,6 +1,6 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto'
 import type { DatabaseSync, SQLOutputValue } from 'node:sqlite'
-import type { Credentials, loginRedmine, WebSession } from './redmine.ts'
+import type { Credentials, loginRedmine, WebSession } from '#server/redmine/auth'
 
 export const sessionLifetime = 7 * 24 * 60 * 60
 const passwordConfirmationLifetime = 15 * 60

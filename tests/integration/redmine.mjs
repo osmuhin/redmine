@@ -218,6 +218,14 @@ export async function startFixture(t, { yandex = false } = {}) {
 		}
 
 		if (login && req.url === '/rm/') {
+			if (login === 'foreign-profile') {
+				return res.end(account.replace('/rm/users/42', '/other/users/42'))
+			}
+
+			if (login === 'basic') {
+				return res.end(account.replace('/rm/users/42', '/rm/users/42/'))
+			}
+
 			return res.end(login === 'another' ? account.replace('users/42', 'users/43') : account)
 		}
 
