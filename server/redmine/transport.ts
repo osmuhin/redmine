@@ -1,7 +1,7 @@
 import { CookieJar, type SerializedCookieJar } from 'tough-cookie'
 import { isPositiveId } from '#shared/utils/id'
 import { applyCookies, discardBody, isHtml, localUrl, readJson, RedmineError, secretHeader, send } from './http.ts'
-import { checked, collectionItems } from './responses.ts'
+import { checkedItem, type Collection } from './responses.ts'
 
 interface Cookies {
 	cookies: SerializedCookieJar
@@ -58,7 +58,6 @@ export function validId(id: number) {
 }
 
 type Params = Record<string, string | number | undefined>
-type Collection = keyof typeof collectionItems
 
 interface RequestOptions {
 	query?: Params
@@ -223,11 +222,14 @@ export function transport(access: Access) {
 			const previousSize = rows.size
 
 			for (const item of items) {
-				if (!isPositiveId(item?.id)) {
-					throw new RedmineError(502, 'invalid_page')
-				}
+				const row = checkedItem(collection, item)
 
-				rows.set(item.id, checked(item, collectionItems[collection]))
+				rows.set(row.id, row)
+			}
+
+			// Даже последняя непустая страница должна добавлять хотя бы один новый ID.
+			if (previousSize === rows.size && (items.length > 0 || offset < page.total_count)) {
+				throw new RedmineError(502, 'invalid_page')
 			}
 
 			// Старый Redmine может вернуть меньше записей, чем запрошено.
@@ -235,10 +237,6 @@ export function transport(access: Access) {
 
 			if (offset >= page.total_count) {
 				return Array.from(rows.values())
-			}
-
-			if (previousSize === rows.size) {
-				throw new RedmineError(502, 'invalid_page')
 			}
 		} while (true)
 	}

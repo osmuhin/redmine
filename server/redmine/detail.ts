@@ -1,7 +1,7 @@
 import { isPositiveId } from '#shared/utils/id'
 import type { IssueDetails, IssueJournal, IssueLink } from '#shared/types/issue'
 import type { RedmineClient } from './client'
-import type { Change, Detail, LinkedIssue, Named, Reference } from './types'
+import type { Change, ChangeValue, Detail, LinkedIssue, Named, Reference } from './types'
 import { issuePreview } from './preview.ts'
 
 const relations = new Map([
@@ -83,6 +83,11 @@ const attributes = new Map([
 	['category_id', 'Категория'], ['fixed_version_id', 'Версия'], ['is_private', 'Приватная задача']
 ])
 
+const privacyLabels = new Map([
+	['1', 'Да'], ['true', 'Да'],
+	['0', 'Нет'], ['false', 'Нет']
+])
+
 /** Индексирует названия по ID. При совпадении ID сохраняет имя из первого источника. */
 function indexNames(items: (Reference | undefined)[]) {
 	const index = new Map<number, string>()
@@ -141,7 +146,7 @@ async function history(client: RedmineClient, issue: Detail): Promise<IssueJourn
 		}
 
 		/** Форматирует процент, признак приватности или ссылку по ID. При отсутствии названия сохраняет номер. */
-		function format(value: string | null | undefined) {
+		function format(value?: ChangeValue) {
 			if (value == null || value === '') {
 				return '—'
 			}
@@ -151,7 +156,9 @@ async function history(client: RedmineClient, issue: Detail): Promise<IssueJourn
 			}
 
 			if (field === 'is_private') {
-				return value === '1' ? 'Да' : 'Нет'
+				const flag = String(value)
+
+				return privacyLabels.get(flag) ?? flag
 			}
 
 			return dictionaries.get(field)?.get(Number(value)) ?? (field.endsWith('_id') ? '#' + value : String(value))

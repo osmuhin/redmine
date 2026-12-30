@@ -21,13 +21,11 @@ function resource<T extends { id: number }>(item: T | undefined, id?: number) {
 }
 
 /**
- * Заменяет пустые поля только для отображения карточки.
+ * Заменяет пустые поля при чтении карточки и её вложений.
  * Для записи комментариев нужна полная история без пропущенных записей и изменений.
  */
 function prepareForDisplay(issue: Detail) {
-	if (issue.subject === null) {
-		issue.subject = 'Задача #' + issue.id
-	}
+	responses.normalizeIssueSubject(issue)
 
 	if (issue.journals == null) {
 		issue.journals = []
@@ -112,7 +110,7 @@ export function createRedmineClient(access: Access) {
 		 * Загружает задачу по ID, проверяет заголовок и структуру полученной истории.
 		 *
 		 * @param include - Разделы через запятую. По умолчанию запрашивает историю, вложения, связи, подзадачи и наблюдателей.
-		 * @param mode - Для карточки допускает пропуски в истории, для остальных вызовов сохраняет строгую проверку.
+		 * @param mode - В режиме display допускает пустую тему и пропуски в истории. По умолчанию проверка строгая.
 		 */
 		async get(id: number, include = 'journals,attachments,relations,children,watchers', mode: 'strict' | 'display' = 'strict') {
 			const data = await http.json<{ issue: Detail }>('issues/' + validId(id) + '.json', { query: { include } })
@@ -166,7 +164,7 @@ export function createRedmineClient(access: Access) {
 		async download(id: number, fileId: number) {
 			validId(fileId)
 
-			const issue = await issues.get(id, 'attachments')
+			const issue = await issues.get(id, 'attachments', 'display')
 			const file = issue.attachments?.find(item => item?.id === fileId)
 
 			if (!file) {

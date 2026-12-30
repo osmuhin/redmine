@@ -53,6 +53,19 @@ test('card keeps valid comments and changes alongside null history fields', asyn
 	await assert.rejects(rm.issues.get(7, 'journals'), { statusCode: 502 })
 })
 
+test('privacy changes display boolean, numeric and string flags and preserve unknown values', async t => {
+	const details = [[false, true], [1, 0], ['0', '1'], ['true', 'false'], [null, 'unknown']].map(([old_value, new_value]) => ({
+		property: 'attr', name: 'is_private', old_value, new_value
+	}))
+
+	const rm = client(t, { journals: [{ id: 1, details }] })
+	const { journals } = await issueDetails(rm, 7)
+
+	assert.deepEqual(journals[0].changes.map(({ from, to }) => [from, to]), [
+		['Нет', 'Да'], ['Да', 'Нет'], ['Нет', 'Да'], ['Да', 'Нет'], ['—', 'unknown']
+	])
+})
+
 test('null rows do not hide valid observers, fields, attachments or links', async t => {
 	const rm = client(t, {
 		watchers: [null, { name: null }, { name: 'Tester' }],

@@ -14,7 +14,8 @@ export interface Issue {
 	due_date?: string | null
 }
 
-export type Change = { property: string; name: string | number; old_value?: string | null; new_value?: string | null }
+export type ChangeValue = string | number | boolean | null
+export type Change = { property: string; name: string | number; old_value?: ChangeValue; new_value?: ChangeValue }
 export type Relation = { id: number; issue_id: number; issue_to_id: number; relation_type: string }
 export type LinkedIssue = Issue & { assigned_to?: Reference; done_ratio?: number | null }
 

@@ -110,6 +110,45 @@ test('upload bytes and bind the returned token to the intended issue', async t =
 	await rm.files.attach(5, [upload])
 })
 
+test('a null subject uses the issue number without hiding the rest of the list', async t => {
+	const issues = [{ id: 7, subject: null }, { id: 8, subject: 'Test' }]
+	const rm = client(t, () => Response.json({ issues, offset: 0, total_count: 2 }))
+
+	assert.deepEqual((await rm.issues.list()).map(issue => issue.subject), ['Задача #7', 'Test'])
+})
+
+test('a null subject does not block a verified attachment download', async t => {
+	const issue = { id: 7, subject: null, attachments: [{ id: 8, filename: 'report.txt' }] }
+	const rm = client(t, path => path === 'attachments/download/8/report.txt' ? new Response('Report') : Response.json({ issue }))
+	const { stream } = await rm.files.download(7, 8)
+
+	assert.equal(await new Response(stream).text(), 'Report')
+	await assert.rejects(rm.files.download(7, 9), { statusCode: 404 })
+})
+
+test('a repeated final page cannot confirm an incomplete list of time entries', async t => {
+	const entries = [1, 2].map(id => ({ id, user: { id: 42 }, spent_on: '2026-03-01', hours: 1 }))
+
+	const rm = client(t, (path, req) => {
+		const offset = Number(new URL(req.url).searchParams.get('offset'))
+
+		return Response.json({ time_entries: entries, offset, total_count: 4 })
+	})
+
+	await assert.rejects(rm.timeEntries.list(), { statusCode: 502, code: 'invalid_page' })
+})
+
+test('overlapping pages still contribute new issues and keep each ID once', async t => {
+	const rm = client(t, (path, req) => {
+		const offset = Number(new URL(req.url).searchParams.get('offset'))
+		const issues = (offset === 0 ? [1, 2] : [2, 3]).map(id => ({ id, subject: 'Test' }))
+
+		return Response.json({ issues, offset, total_count: 4 })
+	})
+
+	assert.deepEqual((await rm.issues.list()).map(issue => issue.id), [1, 2, 3])
+})
+
 test('download rejects unexpected HTML before streaming but allows a declared HTML attachment', async t => {
 	let attachment = { id: 8, filename: 'report.pdf', content_type: 'application/pdf' }
 
@@ -167,7 +206,7 @@ test('issue lists and cards reject values of the wrong type before projecting di
 	const invalid = { statusCode: 502, code: 'invalid_response' }
 
 	for (const fields of [
-		{ subject: 123 }, { author: { name: { secret: 'private' } } }, { updated_on: [] }, { status: 'Open' },
+		{ subject: undefined }, { subject: 123 }, { author: { name: { secret: 'private' } } }, { updated_on: [] }, { status: 'Open' },
 		{ description: {} }, { is_private: 'false' }, { done_ratio: '50' }, { parent: { id: '1' } },
 		{ watchers: {} }, { watchers: [{ name: [] }] }, { custom_fields: [{ name: 'Field', value: [{}] }] },
 		{ children: {} }, { children: [{ id: 2, subject: {} }] }, { relations: 'bad' }, { relations: [{ relation_type: {} }] },

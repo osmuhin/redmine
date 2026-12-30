@@ -61,10 +61,32 @@ export const timeEntry = object({
 	activity: named, comments: text, issue: named, project: named
 })
 
-export const collectionItems = { issues: issue, projects: project, memberships: membership, time_entries: timeEntry }
+const collectionItems = { issues: issue, projects: project, memberships: membership, time_entries: timeEntry }
+
+export type Collection = keyof typeof collectionItems
 
 // После POST Redmine может вернуть только ID. Остальные поля проверяем, если они пришли.
 export const created = { issue: issue.partial(), time_entry: timeEntry.partial(), relation }
+
+/** Для чтения заменяем только явный null. Отсутствующую тему и неверный тип отклонит схема. */
+export function normalizeIssueSubject(issue: { id: number; subject?: string | null }) {
+	if (issue.subject === null) {
+		issue.subject = 'Задача #' + issue.id
+	}
+}
+
+/** Проверяет запись списка до добавления в общий индекс по ID. */
+export function checkedItem<T extends { id: number }>(collection: Collection, item: T) {
+	if (!isPositiveId(item?.id)) {
+		throw new RedmineError(502, 'invalid_page')
+	}
+
+	if (collection === 'issues') {
+		normalizeIssueSubject(item)
+	}
+
+	return checked(item, collectionItems[collection])
+}
 
 /** Отключает преобразование типов и исключает из ошибки значения полей Redmine. */
 export function checked<T>(value: T | undefined, schema: Schema): T {
