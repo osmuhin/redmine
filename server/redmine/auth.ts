@@ -87,12 +87,14 @@ function webClient(base: URL, jar: CookieJar, timeout: number) {
 			throw new RedmineError([401, 403, 429].includes(response.status) ? response.status : 502)
 		}
 
-		const profile = parseCurrentUser(await readJson(response))
-
-		// Cookies из Basic могут сбросить рабочую веб-сессию. Для следующих запросов нужен ключ.
+		// Если чтение профиля сорвётся, для выхода понадобится уже обновлённая cookie.
 		if (!basic) {
 			applyCookies(jar, url, response)
-		} else if (!profile.apiKey) {
+		}
+
+		const profile = parseCurrentUser(await readJson(response))
+
+		if (basic && !profile.apiKey) {
 			throw new RedmineError(502, 'invalid_response')
 		}
 

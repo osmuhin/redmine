@@ -111,9 +111,10 @@ export function createRedmineClient(access: Access) {
 		 *
 		 * @param include - Разделы через запятую. По умолчанию запрашивает историю, вложения, связи, подзадачи и наблюдателей.
 		 * @param mode - В режиме display допускает пустую тему и пропуски в истории. По умолчанию проверка строгая.
+		 * @param signal - Сигнал отмены чтения задачи.
 		 */
-		async get(id: number, include = 'journals,attachments,relations,children,watchers', mode: 'strict' | 'display' = 'strict') {
-			const data = await http.json<{ issue: Detail }>('issues/' + validId(id) + '.json', { query: { include } })
+		async get(id: number, include = 'journals,attachments,relations,children,watchers', mode: 'strict' | 'display' = 'strict', signal?: AbortSignal) {
+			const data = await http.json<{ issue: Detail }>('issues/' + validId(id) + '.json', { query: { include }, signal })
 			const issue = resource(data?.issue, id)
 
 			if (mode === 'display') {
@@ -141,7 +142,7 @@ export function createRedmineClient(access: Access) {
 			filename(name)
 
 			const data = await http.json<{ upload: { token: string } }>('uploads.json', {
-				method: 'POST', query: { filename: name }, body: bytes, contentType: 'application/octet-stream', signal: AbortSignal.timeout(120000)
+				method: 'POST', query: { filename: name }, body: bytes, contentType: 'application/octet-stream', timeout: 120000
 			})
 
 			if (typeof data?.upload?.token !== 'string' || !data.upload.token.trim()) {
@@ -158,13 +159,14 @@ export function createRedmineClient(access: Access) {
 		 *
 		 * @param id - Номер задачи, которой должно принадлежать вложение.
 		 * @param fileId - Номер вложения в Redmine.
+		 * @param signal - Отменяет проверку вложения и скачивание файла.
 		 * @returns Поток содержимого, исходное имя и его кодированная версия для заголовка ответа.
 		 * @throws RedmineError со статусом 404, если такого файла нет среди вложений задачи.
 		 */
-		async download(id: number, fileId: number) {
+		async download(id: number, fileId: number, signal?: AbortSignal) {
 			validId(fileId)
 
-			const issue = await issues.get(id, 'attachments', 'display')
+			const issue = await issues.get(id, 'attachments', 'display', signal)
 			const file = issue.attachments?.find(item => item?.id === fileId)
 
 			if (!file) {
@@ -174,7 +176,7 @@ export function createRedmineClient(access: Access) {
 			// Не используем content_url из данных задачи для запроса с авторизацией.
 			const encodedName = filename(file.filename, 502)
 			const path = 'attachments/download/' + file.id + '/' + encodedName
-			const response = await http.request(path, { signal: AbortSignal.timeout(120000) })
+			const response = await http.request(path, { signal, timeout: 120000 })
 
 			if (!response.body || (isHtml(response.headers.get('content-type')) && !isHtml(file.content_type))) {
 				await discardBody(response)

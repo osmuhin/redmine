@@ -351,19 +351,23 @@ export function readRedmineAccess(db: DatabaseSync, token?: string) {
 	}
 
 	const { base, binding } = session
+	const hash = Buffer.from(binding, 'hex')
 
-	/** Пока запрос ждал своей очереди, cookies могли обновиться, а доступ — закончиться. */
+	// Между обращениями к Redmine пользователь мог выйти или потерять доступ.
+	const activeSession = db.prepare(`
+		SELECT token_hash, encrypted_cookies, sessions.key_version
+		FROM sessions JOIN redmine_credentials USING (user_id)
+		WHERE token_hash = ? AND expires_at > unixepoch() AND status = 'active'
+	`)
+
+	/** После ожидания в очереди берём последнюю версию cookies этого устройства. */
 	function readCookies() {
-		const row = db.prepare(`
-			SELECT token_hash, encrypted_cookies, sessions.key_version
-			FROM sessions JOIN redmine_credentials USING (user_id)
-			WHERE token_hash = ? AND expires_at > unixepoch() AND status = 'active'
-		`).get(Buffer.from(binding, 'hex'))
+		const row = activeSession.get(hash)
 
 		return row ? readWebSession(db, userId, row) : null
 	}
 
-	return { base, binding, readCookies, apiKey: stored.credentials.apiKey, userId }
+	return { base, binding, readCookies, isActive: () => !!activeSession.get(hash), apiKey: stored.credentials.apiKey, userId }
 }
 
 /** Удаляет по хешу токена одну локальную сессию, сохраняя реквизиты и остальные входы пользователя. */

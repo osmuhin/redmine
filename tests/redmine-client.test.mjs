@@ -372,7 +372,9 @@ for (const [cause, statusCode] of [
 	})
 }
 
-test('login and authenticated requests reject malformed profile JSON without exposing its contents', async t => {
+test('a malformed profile hides its contents and closes the rotated login session', async t => {
+	const logouts = []
+
 	const rm = client(t, (path, req) => {
 		if (path === 'login' && req.method === 'GET') {
 			return new Response('<form method="post"><input name="username"><input name="password"><input name="authenticity_token" value="token"></form>')
@@ -382,13 +384,24 @@ test('login and authenticated requests reject malformed profile JSON without exp
 			return new Response('<div id="loggedas"><a href="/rm/users/42">Test</a></div>', { headers: { 'set-cookie': 'sid=logged-in; Path=/rm' } })
 		}
 
-		return new Response('private upstream details')
+		if (path === '') {
+			return new Response('<meta name="csrf-token" content="sign-out">')
+		}
+
+		if (path === 'logout') {
+			logouts.push(req.headers.get('cookie'))
+
+			return new Response('')
+		}
+
+		return new Response('private upstream details', { headers: { 'set-cookie': 'sid=rotated; Path=/rm' } })
 	})
 
 	const failure = { statusCode: 502, code: 'invalid_response', message: 'invalid_response' }
 
 	await assert.rejects(loginRedmine(base, { login: 'test', password: 'demo' }), failure)
 	await assert.rejects(rm.currentUser(), failure)
+	assert.deepEqual(logouts, ['sid=rotated'])
 })
 
 test('adding a note confirms the new journal by author and ID even if the response is lost', async t => {
@@ -872,6 +885,85 @@ test('parallel issue and time requests share rotated cookies across clients of o
 	assert.deepEqual(seen, ['sid=42', 'sid=renewed', 'sid=renewed'])
 	assert.deepEqual(results.map(item => item.status), ['fulfilled', 'fulfilled', 'fulfilled'])
 	assert.deepEqual(await createRedmineClient(readRedmineAccess(db, token)).issues.list(), [])
+})
+
+test('cancellation and timeouts skip queued requests immediately while the next request waits for fresh cookies', async t => {
+	const { login } = await sessionStore(t)
+	const { rm } = login(42, { webOnly: true })
+	const started = Promise.withResolvers()
+	const pending = Promise.withResolvers()
+	const calls = []
+
+	t.mock.method(globalThis, 'fetch', async (url, init) => {
+		calls.push([url.pathname, init.headers.get('cookie')])
+
+		if (url.pathname === '/rm/issues/1.json') {
+			started.resolve()
+
+			return pending.promise
+		}
+
+		return Response.json({ project: { id: 3 } })
+	})
+
+	const first = rm.issues.get(1)
+
+	await started.promise
+
+	const controller = new AbortController()
+	const queued = rm.projects.get(2, controller.signal).catch(error => error)
+	const deadline = new AbortController()
+
+	t.mock.method(AbortSignal, 'timeout', () => deadline.signal, { times: 1 })
+
+	const timedOut = rm.issues.get(2).catch(error => error)
+	const last = rm.projects.get(3)
+
+	controller.abort()
+	deadline.abort()
+
+	const results = await Promise.race([Promise.all([queued, timedOut]), new Promise(resolve => setImmediate(resolve))])
+	const waiting = calls.length
+
+	pending.resolve(Response.json({ issue: { id: 1, subject: 'Test' } }, { headers: { 'set-cookie': 'sid=new; Path=/rm; Secure' } }))
+	await Promise.all([first, queued, timedOut, last])
+	assert.deepEqual(results?.map(error => [error.statusCode, error.code]), [[504, 'network'], [504, 'network']])
+	assert.equal(waiting, 1)
+	assert.deepEqual(calls, [['/rm/issues/1.json', 'sid=42'], ['/rm/projects/3.json', 'sid=new']])
+})
+
+test('an already expired request never reaches Redmine', async t => {
+	const rm = client(t, () => Response.json({ project: { id: 7 } }))
+
+	await assert.rejects(rm.projects.get(7, AbortSignal.abort()), { statusCode: 504, code: 'network' })
+	assert.equal(globalThis.fetch.mock.callCount(), 0)
+})
+
+test('revoking a session during a REST read prevents the subsequent API key write', async t => {
+	const { db, login, revokeSession } = await sessionStore(t)
+	const { rm, token } = login(42)
+	const calls = []
+
+	t.mock.method(globalThis, 'fetch', async (url, init) => {
+		calls.push(init.method ?? 'GET')
+		revokeSession(db, token)
+
+		return Response.json({ issue: { id: 7, subject: 'Test', journals: [] } })
+	})
+
+	await assert.rejects(rm.comments.add(7, 'Test'), { statusCode: 401, code: 'session_expired' })
+	assert.deepEqual(calls, ['GET'])
+})
+
+test('an existing API key client stops when credentials require reauthentication', async t => {
+	const { db, login } = await sessionStore(t)
+	const { rm } = login(42)
+
+	t.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 204 }))
+	db.exec("UPDATE redmine_credentials SET status = 'reauth_required'")
+
+	await assert.rejects(rm.issues.update(7, { subject: 'Test' }), { statusCode: 401, code: 'session_expired' })
+	assert.equal(globalThis.fetch.mock.callCount(), 0)
 })
 
 test('queued cookie requests stop on logout without blocking another device or REST key', { timeout: 3000 }, async t => {

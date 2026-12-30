@@ -11,6 +11,7 @@ interface Cookies {
 interface StoredSession {
 	binding: string
 	readCookies: () => Cookies | null
+	isActive: () => boolean
 }
 
 export type Access = {
@@ -22,30 +23,43 @@ export type Access = {
 const pending = new Map<string, Promise<void>>()
 
 /** До получения Set-Cookie следующий запрос этого устройства не должен отправлять старую cookie. */
-async function withSessionCookies(session: StoredSession, run: (cookies: Cookies) => Promise<Response>) {
+function withSessionCookies(session: StoredSession, signal: AbortSignal, run: (cookies: Cookies) => Promise<Response>) {
 	const { binding } = session
-	const previous = pending.get(binding)
-	const current = Promise.withResolvers<void>()
+	const previous = pending.get(binding) ?? Promise.resolve()
+	const result = Promise.withResolvers<Response>()
 
-	pending.set(binding, current.promise)
+	// Отмена завершает ожидание вызывающего кода. Следующий запрос всё ещё ждёт предыдущий.
+	const cancel = () => result.reject(new RedmineError(504, 'network'))
 
-	try {
-		await previous
+	signal.addEventListener('abort', cancel, { once: true })
 
-		const cookies = session.readCookies()
+	const current = previous.then(async () => {
+		signal.removeEventListener('abort', cancel)
 
-		if (!cookies) {
-			throw new RedmineError(401, 'web_session_expired')
+		if (signal.aborted) {
+			return
 		}
 
-		return await run(cookies)
-	} finally {
-		current.resolve()
+		try {
+			const cookies = session.readCookies()
 
-		if (pending.get(binding) === current.promise) {
+			if (!cookies) {
+				throw new RedmineError(401, 'web_session_expired')
+			}
+
+			result.resolve(await run(cookies))
+		} catch (error) {
+			result.reject(error)
+		}
+	}).finally(() => {
+		if (pending.get(binding) === current) {
 			pending.delete(binding)
 		}
-	}
+	})
+
+	pending.set(binding, current)
+
+	return result.promise
 }
 
 /** Проверяет, что ID можно точно представить положительным целым числом и подставить в путь запроса. */
@@ -65,6 +79,7 @@ interface RequestOptions {
 	body?: BodyInit
 	contentType?: string
 	signal?: AbortSignal
+	timeout?: number
 	web?: { referer?: string; csrf?: string; ajax?: boolean }
 }
 
@@ -84,17 +99,28 @@ export function transport(access: Access) {
 	 * @returns Успешный ответ с непрочитанным телом. Вызывающий код должен прочитать или закрыть поток.
 	 * @throws RedmineError при отказе Redmine, истечении веб-сессии, сетевой ошибке или отмене запроса.
 	 */
-	async function request(path: string, options: RequestOptions = {}) {
-		if ((options.web || !apiKey) && 'readCookies' in access) {
-			return withSessionCookies(access, current => dispatch(path, options, CookieJar.deserializeSync(current.cookies), current.saveCookies))
+	async function request(path: string, { signal: cancel, timeout = 15000, ...options }: RequestOptions = {}) {
+		const deadline = AbortSignal.timeout(timeout)
+		const signal = cancel ? AbortSignal.any([cancel, deadline]) : deadline
+
+		if (signal.aborted) {
+			throw new RedmineError(504, 'network')
 		}
 
-		return dispatch(path, options, localJar, 'saveCookies' in access ? access.saveCookies : undefined)
+		if ((options.web || !apiKey) && 'readCookies' in access) {
+			return withSessionCookies(access, signal, current => dispatch(path, options, signal, CookieJar.deserializeSync(current.cookies), current.saveCookies))
+		}
+
+		if ('isActive' in access && !access.isActive()) {
+			throw new RedmineError(401, 'session_expired')
+		}
+
+		return dispatch(path, options, signal, localJar, 'saveCookies' in access ? access.saveCookies : undefined)
 	}
 
-	async function dispatch(path: string, options: RequestOptions, jar?: CookieJar, saveCookies?: Cookies['saveCookies']) {
+	async function dispatch(path: string, options: RequestOptions, signal: AbortSignal, jar?: CookieJar, saveCookies?: Cookies['saveCookies']) {
 		const url = localUrl(base, path)
-		const { web, method, body, query, contentType, signal = AbortSignal.timeout(15000) } = options
+		const { web, method, body, query, contentType } = options
 		const headers = new Headers()
 
 		for (const [name, value] of Object.entries(query ?? {})) {

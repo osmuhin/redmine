@@ -1,3 +1,4 @@
+import { pipeline } from 'node:stream/promises'
 import { positiveId, defineRedmineHandler } from '#server/redmine/context'
 
 /**
@@ -7,11 +8,28 @@ import { positiveId, defineRedmineHandler } from '#server/redmine/context'
 export default defineRedmineHandler(async (client, event) => {
 	const id = positiveId(getRouterParam(event, 'id'))
 	const fileId = positiveId(getRouterParam(event, 'file'))
-	const { stream, encodedName } = await client.files.download(id, fileId)
+	const { res } = event.node
+	const controller = new AbortController()
 
-	setResponseHeader(event, 'Content-Type', 'application/octet-stream')
-	setResponseHeader(event, 'X-Content-Type-Options', 'nosniff')
-	setResponseHeader(event, 'Content-Disposition', "attachment; filename*=UTF-8''" + encodedName)
+	const cancel = () => controller.abort()
 
-	return sendStream(event, stream)
+	// Пользователь может отменить скачивание ещё до получения заголовков от Redmine.
+	res.once('close', cancel)
+
+	try {
+		const { stream, encodedName } = await client.files.download(id, fileId, controller.signal)
+
+		setResponseHeader(event, 'Content-Type', 'application/octet-stream')
+		setResponseHeader(event, 'X-Content-Type-Options', 'nosniff')
+		setResponseHeader(event, 'Content-Disposition', "attachment; filename*=UTF-8''" + encodedName)
+
+		await pipeline(stream, res)
+	} catch (error) {
+		// После разрыва потока отправить HTTP-ошибку вместо файла уже нельзя.
+		if (!res.destroyed) {
+			throw error
+		}
+	} finally {
+		res.off('close', cancel)
+	}
 })

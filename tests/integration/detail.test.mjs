@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
+import { once } from 'node:events'
 import { test } from 'node:test'
 import { startFixture } from './redmine.mjs'
 
 test('Redmine issue detail through Nuxt', { timeout: 30000 }, async t => {
-	const { url, requests } = await startFixture(t)
+	const { url, requests, download } = await startFixture(t)
 
 	/** Получает cookie через API входа для сравнения прав разных пользователей на одну задачу. */
 	async function signIn(login) {
@@ -109,6 +110,36 @@ test('Redmine issue detail through Nuxt', { timeout: 30000 }, async t => {
 		assert.equal(response.headers.get('x-content-type-options'), 'nosniff')
 		assert.equal(await response.text(), 'test document')
 	})
+
+	for (const phase of ['before headers', 'during streaming']) {
+		await t.test('client disconnect cancels the upstream attachment ' + phase, async t => {
+			const started = Promise.withResolvers()
+			const controller = new AbortController()
+
+			t.mock.method(download, 'send', started.resolve)
+
+			const request = fetch(url + '/api/issues/1842/attachments/5', { headers: { cookie }, signal: controller.signal })
+			const upstream = await started.promise
+
+			t.after(() => upstream.destroy())
+
+			if (phase === 'during streaming') {
+				upstream.write('partial file')
+
+				assert.equal((await request).status, 200)
+			}
+
+			const closed = once(upstream, 'close', { signal: AbortSignal.timeout(2000) })
+
+			controller.abort()
+
+			if (phase === 'before headers') {
+				await assert.rejects(request, { name: 'AbortError' })
+			}
+
+			await closed
+		})
+	}
 
 	await t.test('malformed upstream fields fail safely for both the card and the download', async () => {
 		for (const path of ['505', '506', '505/attachments/5']) {

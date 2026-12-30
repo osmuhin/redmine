@@ -25,6 +25,7 @@ export async function startFixture(t, { yandex = false } = {}) {
 	const requests = []
 	const outdated = new Set()
 	const auth = {}
+	const download = { send: response => response.end('test document') }
 
 	const issues = [
 		{ id: 197132, subject: 'Primary test issue', author: { name: 'Author' }, tracker: { name: 'Ошибка' }, priority: { name: 'Обычная' }, status: { name: 'К выкладке' }, project: { name: 'Test' }, updated_on: '2026-12-01T22:15:00Z', due_date: '2026-12-29', description: 'private description' },
@@ -119,7 +120,7 @@ export async function startFixture(t, { yandex = false } = {}) {
 		}
 
 		if (url.pathname === '/rm/attachments/download/5/fixture.txt' && as === 'first') {
-			return res.end('test document')
+			return download.send(res)
 		}
 
 		if (url.pathname === '/rm/issues.json' && url.searchParams.has('issue_id')) {
@@ -320,7 +321,7 @@ export async function startFixture(t, { yandex = false } = {}) {
 		const url = line.match(/Listening on (http:\/\/127\.0\.0\.1:\d+)/)?.[1]
 
 		if (url) {
-			return { url, database, sessions, requests, outdated, auth }
+			return { url, database, sessions, requests, outdated, auth, download }
 		}
 	}
 
