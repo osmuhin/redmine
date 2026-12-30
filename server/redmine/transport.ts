@@ -1,6 +1,7 @@
 import { CookieJar, type SerializedCookieJar } from 'tough-cookie'
 import { isPositiveId } from '#shared/utils/id'
 import { applyCookies, discardBody, isHtml, localUrl, readJson, RedmineError, secretHeader, send } from './http.ts'
+import { checked, collectionItems } from './responses.ts'
 
 interface Cookies {
 	cookies: SerializedCookieJar
@@ -57,7 +58,7 @@ export function validId(id: number) {
 }
 
 type Params = Record<string, string | number | undefined>
-type Collection = 'issues' | 'time_entries' | 'projects' | 'memberships'
+type Collection = keyof typeof collectionItems
 
 interface RequestOptions {
 	query?: Params
@@ -226,7 +227,7 @@ export function transport(access: Access) {
 					throw new RedmineError(502, 'invalid_page')
 				}
 
-				rows.set(item.id, item)
+				rows.set(item.id, checked(item, collectionItems[collection]))
 			}
 
 			// Старый Redmine может вернуть меньше записей, чем запрошено.

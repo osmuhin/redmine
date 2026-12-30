@@ -1,6 +1,7 @@
 import { isPositiveId } from '#shared/utils/id'
 import { commentClient } from './comments.ts'
 import { discardBody, isHtml, RedmineError } from './http.ts'
+import * as responses from './responses.ts'
 import { transport, validId, type Access } from './transport.ts'
 import type { Detail, IssueFields, IssueFilters, Membership, Named, NewTimeEntry, Project, Relation, RelationType, TimeEntry, TimeFields, TimeFilters, Upload } from './types.ts'
 import { currentUserPath, parseCurrentUser } from './user.ts'
@@ -36,6 +37,7 @@ function prepareForDisplay(issue: Detail) {
 		issue.journals = issue.journals.filter(item => item != null && item.id !== null)
 
 		for (const item of issue.journals) {
+			resource(item)
 			item.private_notes ??= false
 			item.details ??= []
 
@@ -47,51 +49,13 @@ function prepareForDisplay(issue: Detail) {
 }
 
 /**
- * Проверяет историю до передачи в карточку или клиент комментариев.
- * Redmine может не прислать раздел, но каждый полученный ID должен однозначно определять запись.
- */
-function validateJournals(journals: Detail['journals']) {
-	if (journals === undefined) {
-		return
-	}
-
-	if (!Array.isArray(journals)) {
-		throw new RedmineError(502, 'invalid_response')
-	}
-
-	const ids = new Set<number>()
-
-	for (const journal of journals) {
-		const { id, notes, private_notes, details } = resource(journal)
-
-		if (ids.has(id) || (notes != null && typeof notes !== 'string')) {
-			throw new RedmineError(502, 'invalid_response')
-		}
-
-		if (private_notes !== undefined && typeof private_notes !== 'boolean') {
-			throw new RedmineError(502, 'invalid_response')
-		}
-
-		ids.add(id)
-
-		if (details === undefined) {
-			continue
-		}
-
-		if (!Array.isArray(details) || details.some(change => typeof change?.name !== 'string' && typeof change?.name !== 'number')) {
-			throw new RedmineError(502, 'invalid_response')
-		}
-	}
-}
-
-/**
  * Кодирует имя файла для сегмента URL и параметра `filename*` при скачивании.
  * Отклоняет пустые имена, переходы по каталогам, разделители пути и переводы строк.
  *
  * @param status - Статус ошибки для имени от пользователя (400) или от Redmine (502).
  */
 function filename(name: string, status = 400) {
-	if (!name || name === '.' || name === '..' || /[/\\\r\n]/.test(name)) {
+	if (typeof name !== 'string' || !name || !name.isWellFormed() || name === '.' || name === '..' || /[/\\\r\n]/.test(name)) {
 		throw new RedmineError(status, 'invalid_filename')
 	}
 
@@ -128,21 +92,17 @@ export function createRedmineClient(access: Access) {
 	 *
 	 * @param key - Ключ обёртки в теле запроса и ответа, например `issue` или `time_entry`.
 	 */
-	async function create<T extends { id: number }>(path: string, key: string, body: object) {
+	async function create<T extends { id: number }>(path: string, key: keyof typeof responses.created, body: object) {
 		const data = await http.json<Record<string, T>>(path, { method: 'POST', contentType: 'application/json', body: JSON.stringify({ [key]: body }) })
 
-		return resource(data?.[key])
+		return responses.checked(resource(data?.[key]), responses.created[key])
 	}
 
 	/** Загружает справочник по пути `path` и проверяет, что под ключом `key` пришёл массив. */
 	async function dictionary(key: string, path = key, signal?: AbortSignal) {
 		const data = await http.json<Record<string, Named[]>>(path + '.json', { signal })
 
-		if (!Array.isArray(data?.[key])) {
-			throw new RedmineError(502, 'invalid_response')
-		}
-
-		return data[key]
+		return responses.checked(data?.[key], responses.dictionary)
 	}
 
 	const issues = {
@@ -162,13 +122,7 @@ export function createRedmineClient(access: Access) {
 				prepareForDisplay(issue)
 			}
 
-			if (typeof issue.subject !== 'string') {
-				throw new RedmineError(502, 'invalid_response')
-			}
-
-			validateJournals(issue.journals)
-
-			return issue
+			return responses.checked(issue, responses.issue)
 		},
 		/** Создаёт задачу в указанном проекте и возвращает запись с присвоенным Redmine номером. */
 		create: (fields: IssueFields & { project_id: number; subject: string }) => create<Detail>('issues.json', 'issue', fields),
@@ -192,7 +146,7 @@ export function createRedmineClient(access: Access) {
 				method: 'POST', query: { filename: name }, body: bytes, contentType: 'application/octet-stream', signal: AbortSignal.timeout(120000)
 			})
 
-			if (!data?.upload?.token) {
+			if (typeof data?.upload?.token !== 'string' || !data.upload.token.trim()) {
 				throw new RedmineError(502, 'invalid_response')
 			}
 
@@ -241,7 +195,7 @@ export function createRedmineClient(access: Access) {
 		async get(id: number) {
 			const data = await http.json<{ time_entry: TimeEntry }>('time_entries/' + validId(id) + '.json')
 
-			return resource(data?.time_entry, id)
+			return responses.checked(resource(data?.time_entry, id), responses.timeEntry)
 		},
 		/**
 		 * Записывает время по задаче или проекту и возвращает созданную запись.
@@ -261,7 +215,7 @@ export function createRedmineClient(access: Access) {
 		async get(id: number, signal?: AbortSignal) {
 			const data = await http.json<{ project: Project }>('projects/' + validId(id) + '.json', { signal })
 
-			return resource(data?.project, id)
+			return responses.checked(resource(data?.project, id), responses.project)
 		},
 		/** Загружает участников проекта со всех страниц, включая доступные сведения о группах и ролях. */
 		members: (id: number) => http.list<Membership>('memberships', {}, 'projects/' + validId(id) + '/memberships.json'),

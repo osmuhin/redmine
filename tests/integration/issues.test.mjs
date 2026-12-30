@@ -94,7 +94,7 @@ test('My issues in the built Nuxt app', { timeout: 30000 }, async t => {
 		assert.equal(empty.status, 200)
 		assert.deepEqual(await empty.json(), { primary: [], secondary: [] })
 
-		for (const [login, status] of [['revoked', 401], ['denied', 403], ['broken', 502], ['redirected', 502], ['stuck', 502]]) {
+		for (const [login, status] of [['revoked', 401], ['denied', 403], ['broken', 502], ['redirected', 502], ['stuck', 502], ['invalid-preview', 502]]) {
 			const res = await mine(await signIn(login))
 
 			assert.equal(res.status, status, login)

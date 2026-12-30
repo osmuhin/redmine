@@ -109,4 +109,13 @@ test('Redmine issue detail through Nuxt', { timeout: 30000 }, async t => {
 		assert.equal(response.headers.get('x-content-type-options'), 'nosniff')
 		assert.equal(await response.text(), 'test document')
 	})
+
+	await t.test('malformed upstream fields fail safely for both the card and the download', async () => {
+		for (const path of ['505', '506', '505/attachments/5']) {
+			const response = await get(path, cookie)
+
+			assert.equal(response.status, 502, path)
+			assert.doesNotMatch(await response.text(), /hidden-field|TypeError/)
+		}
+	})
 })

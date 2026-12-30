@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util'
 import { parse } from 'node-html-parser'
-import { parsePositiveId } from '#shared/utils/id'
+import { isPositiveId, parsePositiveId } from '#shared/utils/id'
 import { discardBody, localUrl, RedmineError } from './http.ts'
 import { editFields, journalActions, normalize } from './journal-form.ts'
 import { validId, type Transport } from './transport.ts'
@@ -121,7 +121,12 @@ export function commentClient(http: Transport, userId: number, getIssue: (id: nu
 	 */
 	async function add(id: number, text: string, options: { private?: boolean } = {}) {
 		const value = notes(text)
-		const isPrivate = options.private ?? false
+
+		if (!options || typeof options !== 'object' || Array.isArray(options)) {
+			throw new RedmineError(400, 'invalid_privacy')
+		}
+
+		const { private: isPrivate = false } = options
 
 		if (typeof isPrivate !== 'boolean') {
 			throw new RedmineError(400, 'invalid_privacy')
@@ -184,6 +189,11 @@ export function commentClient(http: Transport, userId: number, getIssue: (id: nu
 
 		if (!isComment(current)) {
 			throw new RedmineError(404, 'comment_missing')
+		}
+
+		// Без ID автора до записи невозможно подтвердить, что после неё автор сохранился.
+		if (!isPositiveId(current.user?.id)) {
+			throw new RedmineError(502, 'invalid_response')
 		}
 
 		if (normalize(current.notes) !== notes(original.notes) || (current.private_notes ?? false) !== (original.private_notes ?? false)) {

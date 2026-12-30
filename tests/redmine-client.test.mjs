@@ -160,6 +160,93 @@ test('issue history rejects malformed fields and duplicate IDs, preserving optio
 	}
 })
 
+test('issue lists and cards reject values of the wrong type before projecting display fields', async t => {
+	let issue
+	const rm = client(t, path => Response.json(path.startsWith('issues.json') ? { issues: [issue], total_count: 1, offset: 0 } : { issue }))
+	const invalid = { statusCode: 502, code: 'invalid_response' }
+
+	for (const fields of [
+		{ subject: 123 }, { author: { name: { secret: 'private' } } }, { updated_on: [] }, { status: 'Open' },
+		{ description: {} }, { is_private: 'false' }, { done_ratio: '50' }, { parent: { id: '1' } },
+		{ watchers: {} }, { watchers: [{ name: [] }] }, { custom_fields: [{ name: 'Field', value: [{}] }] },
+		{ children: {} }, { children: [{ id: 2, subject: {} }] }, { relations: 'bad' }, { relations: [{ relation_type: {} }] },
+		{ journals: [1] }, { journals: [{ id: 1, created_on: {} }] }, { journals: [{ id: 1, details: [{ name: 'subject', new_value: {} }] }] }
+	]) {
+		issue = { id: 7, subject: 'Test', ...fields }
+		await assert.rejects(rm.issues.list(), invalid)
+		await assert.rejects(rm.issues.get(7, undefined, 'display'), invalid)
+	}
+})
+
+test('invalid file metadata cannot trigger a download and upload tokens must be strings', async t => {
+	let attachments
+
+	const rm = client(t, path => Response.json(path.startsWith('uploads.json')
+		? { upload: { token: { secret: 'private' } } }
+		: { issue: { id: 7, subject: 'Test', attachments } }))
+
+	for (attachments of [{}, [{ id: 5, filename: {} }], [{ id: 5, filename: 'file.txt', content_type: [] }], [{ id: 5, filename: 'file.txt', filesize: {} }]]) {
+		await assert.rejects(rm.files.download(7, 5), { statusCode: 502, code: 'invalid_response' })
+	}
+
+	assert.equal(globalThis.fetch.mock.callCount(), 4)
+	await assert.rejects(rm.files.upload('file.txt', Buffer.from('test')), { statusCode: 502, code: 'invalid_response' })
+})
+
+test('project resources and time entries use their own REST keys and preserve valid data', async t => {
+	const members = [{ id: 8, user: { id: 42, name: 'Author' }, roles: [{ id: 3, name: 'Developer' }] }]
+	const versions = [{ id: 2, name: 'v1' }]
+	const categories = [{ id: 5, name: 'UI' }]
+	const entry = { id: 4, spent_on: '2026-03-01', hours: '0.5', user: { id: 42 } }
+
+	const bodies = {
+		'projects/7/memberships.json?limit=100&offset=0': { memberships: members, offset: 0, total_count: 1 },
+		'projects/7/versions.json': { versions },
+		'projects/7/issue_categories.json': { issue_categories: categories },
+		'time_entries/4.json': { time_entry: entry },
+		'time_entries/5.json': { time_entry: entry }
+	}
+
+	const rm = client(t, path => Response.json(bodies[path]))
+
+	assert.deepEqual(await rm.projects.members(7), members)
+	assert.deepEqual(await rm.projects.versions(7), versions)
+	assert.deepEqual(await rm.projects.categories(7), categories)
+	assert.deepEqual(await rm.timeEntries.get(4), entry)
+	await assert.rejects(rm.timeEntries.get(5), { statusCode: 502, code: 'invalid_response' })
+})
+
+test('invalid projects, dictionaries and time entries fail at the REST boundary', async t => {
+	let body
+	const rm = client(t, () => Response.json(body))
+	const invalid = { statusCode: 502, code: 'invalid_response' }
+
+	body = { project: { id: 1, description: { secret: 'private' } } }
+	await assert.rejects(rm.projects.get(1), invalid)
+	body = { memberships: [{ id: 1, roles: {} }], offset: 0, total_count: 1 }
+	await assert.rejects(rm.projects.members(1), invalid)
+	body = { issue_statuses: [{ id: 1, name: {} }] }
+	await assert.rejects(rm.dictionaries.statuses(), invalid)
+	body = { time_entries: [{ id: 1, user: { id: 42 }, spent_on: '2026-03-01', hours: {} }], offset: 0, total_count: 1 }
+	await assert.rejects(rm.timeEntries.list(), invalid)
+	body = { time_entry: { id: 1, user: { id: '42' }, spent_on: '2026-03-01', hours: 2 } }
+	await assert.rejects(rm.timeEntries.get(1), invalid)
+})
+
+test('malformed creation results fail without repeating the write', async t => {
+	let body
+	const rm = client(t, () => Response.json(body, { status: 201 }))
+	const invalid = { statusCode: 502, code: 'invalid_response' }
+
+	body = { issue: { id: 7, subject: [] } }
+	await assert.rejects(rm.issues.create({ project_id: 1, subject: 'Test' }), invalid)
+	body = { time_entry: { id: 8, hours: {} } }
+	await assert.rejects(rm.timeEntries.create({ issue_id: 7, hours: 2 }), invalid)
+	body = { relation: { id: 9, issue_to_id: '8' } }
+	await assert.rejects(rm.relations.add(7, 8, 'relates'), invalid)
+	assert.equal(globalThis.fetch.mock.callCount(), 3)
+})
+
 test('invalid path segments, foreign redirects and upstream validation errors do not leak data or retry writes', async t => {
 	let requests = 0
 
@@ -257,6 +344,16 @@ test('adding a note confirms the new journal by author and ID even if the respon
 	assert.equal(writes, 1)
 })
 
+test('invalid comment privacy never defaults to a public note or contacts Redmine', async t => {
+	const rm = client(t, () => Response.json({ issue: { id: 7, subject: 'Test', journals: [] } }))
+
+	for (const options of [{ private: null }, { private: 'false' }, { private: 0 }, null, true]) {
+		await assert.rejects(rm.comments.add(7, 'Secret', options), { statusCode: 400, code: 'invalid_privacy' })
+	}
+
+	assert.equal(globalThis.fetch.mock.callCount(), 0)
+})
+
 test('no write on blank text, missing history or absent permission for private notes', async t => {
 	const rm = client(t, async (path, req) => {
 		assert.equal(req.method, 'GET')
@@ -269,7 +366,6 @@ test('no write on blank text, missing history or absent permission for private n
 	})
 
 	await assert.rejects(rm.comments.add(7, '   '), { statusCode: 400 })
-	await assert.rejects(rm.comments.add(7, 'Test', { private: 'false' }), { statusCode: 400 })
 	await assert.rejects(rm.comments.add(7, 'Secret', { private: true }), { statusCode: 403 })
 	await assert.rejects(rm.comments.add(8, 'Message'), { statusCode: 502 })
 })
@@ -479,6 +575,30 @@ test('a missing journal cannot confirm deletion if its previous changes were unk
 	const { rm, original, entry, writes } = journals(t)
 
 	delete entry.details
+	await assert.rejects(rm.comments.remove(7, original), { code: 'comment_unconfirmed' })
+	assert.equal(writes.length, 1)
+})
+
+test('comments without an author ID remain readable but cannot be edited or deleted', async t => {
+	const { rm, original, entry, writes } = journals(t)
+
+	entry.user = { name: 'Author' }
+	assert.equal((await rm.comments.list(7))[0].notes, original.notes)
+
+	for (const user of [undefined, { name: 'Author' }, { id: 0 }, { id: '42' }]) {
+		entry.user = user
+		await assert.rejects(rm.comments.edit(7, original, 'Updated'), { statusCode: 502, code: 'invalid_response' })
+		await assert.rejects(rm.comments.remove(7, original), { statusCode: 502, code: 'invalid_response' })
+	}
+
+	assert.deepEqual(writes, [])
+})
+
+test('a remaining journal without its previous author ID cannot confirm deletion', async t => {
+	const after = []
+	const { rm, original, writes } = journals(t, { after })
+
+	after.push({ ...original, notes: '', user: { name: 'Author' } })
 	await assert.rejects(rm.comments.remove(7, original), { code: 'comment_unconfirmed' })
 	assert.equal(writes.length, 1)
 })

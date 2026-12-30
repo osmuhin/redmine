@@ -77,6 +77,14 @@ export async function startFixture(t, { yandex = false } = {}) {
 				return res.end(JSON.stringify({ issue: { id, subject: 'Invalid history', journals } }))
 			}
 
+			if (id === 505) {
+				return res.end(JSON.stringify({ issue: { id, subject: 'Invalid files', attachments: { name: 'hidden-field' } } }))
+			}
+
+			if (id === 506) {
+				return res.end(JSON.stringify({ issue: { id, subject: 'Invalid author', journals: [{ id: 1, user: { name: { secret: 'hidden-field' } } }] } }))
+			}
+
 			if (id === 123 || id === 456) {
 				return res.end(JSON.stringify({ issue: { id, subject: id === 123 ? 'Child issue' : 'Linked issue' } }))
 			}
@@ -160,6 +168,12 @@ export async function startFixture(t, { yandex = false } = {}) {
 
 			if (as === 'broken') {
 				return res.writeHead(503).end('private upstream error')
+			}
+
+			if (as === 'invalid-preview') {
+				const issue = { id: 1, subject: 'Test', author: { name: { secret: 'private upstream error' } } }
+
+				return res.end(JSON.stringify({ issues: [issue], offset: 0, total_count: 1 }))
 			}
 
 			if (as === 'redirected') {
