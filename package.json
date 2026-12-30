@@ -17,7 +17,7 @@
 		"@nuxt/icon": "^2.6.5",
 		"@tailwindcss/vite": "^4.3.5",
 		"@vee-validate/yup": "4.15.1",
-		"node-html-parser": "^9.0.23",
+		"node-html-parser": "^9.0.24",
 		"nuxt": "^4.7.1",
 		"reka-ui": "^2.13.1",
 		"tailwindcss": "^4.3.5",
