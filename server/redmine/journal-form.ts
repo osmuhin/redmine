@@ -7,9 +7,10 @@ export function normalize(text: string) {
 	return text.replace(/\r\n?/g, '\n')
 }
 
-/** Поле может быть заблокировано как напрямую, так и через родительский fieldset. */
+/** Учитывает блокировку через fieldset и режим чтения у текстового поля. */
 export function isEnabled(field: HTMLElement | null | undefined): field is HTMLElement {
 	return !!field && !field.hasAttribute('disabled') && !field.closest('fieldset[disabled]')
+		&& !(field.localName === 'textarea' && field.hasAttribute('readonly'))
 }
 
 /**

@@ -111,6 +111,37 @@ test('Redmine issue detail through Nuxt', { timeout: 30000 }, async t => {
 		assert.equal(await response.text(), 'test document')
 	})
 
+	for (const [status, headers] of [
+		[206, {}],
+		[200, { 'Content-Range': 'bytes 0-3/13' }],
+		[200, { 'Content-Length': '4' }]
+	]) {
+		await t.test('rejects a partial attachment before serving it for ' + status + ' ' + JSON.stringify(headers), async t => {
+			t.mock.method(download, 'send', upstream => upstream.writeHead(status, headers).end('test'))
+
+			const response = await get('1842/attachments/5', cookie)
+
+			assert.equal(response.status, 502)
+			assert.equal(response.headers.has('content-disposition'), false)
+		})
+	}
+
+	await t.test('a chunked download fails when Redmine stops short of the attachment size', async t => {
+		const started = Promise.withResolvers()
+
+		t.mock.method(download, 'send', upstream => {
+			upstream.write('test')
+			started.resolve(upstream)
+		})
+
+		const response = await get('1842/attachments/5', cookie)
+		const upstream = await started.promise
+
+		upstream.end()
+		assert.equal(response.status, 200)
+		await assert.rejects(response.arrayBuffer())
+	})
+
 	for (const phase of ['before headers', 'during streaming']) {
 		await t.test('client disconnect cancels the upstream attachment ' + phase, async t => {
 			const started = Promise.withResolvers()

@@ -1,6 +1,6 @@
 import { CookieJar, type SerializedCookieJar } from 'tough-cookie'
 import { isPositiveId } from '#shared/utils/id'
-import { applyCookies, discardBody, isHtml, localUrl, readJson, RedmineError, secretHeader, send } from './http.ts'
+import { applyCookies, discardBody, isHtml, localUrl, readJson, readText, RedmineError, secretHeader, send } from './http.ts'
 import { checkedItem, type Collection } from './responses.ts'
 
 interface Cookies {
@@ -44,7 +44,7 @@ function withSessionCookies(session: StoredSession, signal: AbortSignal, run: (c
 			const cookies = session.readCookies()
 
 			if (!cookies) {
-				throw new RedmineError(401, 'web_session_expired')
+				throw new RedmineError(401, 'session_expired')
 			}
 
 			result.resolve(await run(cookies))
@@ -203,6 +203,13 @@ export function transport(access: Access) {
 			throw new RedmineError(status)
 		}
 
+		// В частности, 202 подтверждает только приём запроса, а не завершение записи.
+		if (method && !web && response.status !== 200 && response.status !== 204 && !(method === 'POST' && response.status === 201)) {
+			await discardBody(response)
+
+			throw new RedmineError(502, 'invalid_response')
+		}
+
 		return response
 	}
 
@@ -212,15 +219,25 @@ export function transport(access: Access) {
 	}
 
 	/**
-	 * Выполняет REST-запись, для которой достаточно статуса ответа, и закрывает поток.
-	 * Принимает пустой ответ 204 и отклоняет HTML, который Redmine может вернуть при переходе ко входу.
+	 * Выполняет REST-запись без возвращаемого ресурса.
+	 * Старый Redmine может прислать пустое тело или {} вместо 204.
 	 */
 	async function write(method: 'POST' | 'PUT' | 'DELETE', path: string, payload?: object) {
 		const response = await request(path, { method, contentType: 'application/json', body: payload ? JSON.stringify(payload) : undefined })
 
-		await discardBody(response)
+		if (response.status === 204) {
+			return
+		}
 
 		if (isHtml(response.headers.get('content-type'))) {
+			await discardBody(response)
+
+			throw new RedmineError(502, 'invalid_response')
+		}
+
+		const body = (await readText(response)).trim()
+
+		if (body && !/^\{\s*\}$/.test(body)) {
 			throw new RedmineError(502, 'invalid_response')
 		}
 	}
@@ -235,6 +252,7 @@ export function transport(access: Access) {
 	async function list<T extends { id: number }>(collection: Collection, filters: Params, path = collection + '.json', signal = AbortSignal.timeout(15000)) {
 		const rows = new Map<number, T>()
 		let offset = 0
+		let expectedTotal: number | undefined
 
 		do {
 			const query = { ...filters, limit: 100, offset }
@@ -260,6 +278,15 @@ export function transport(access: Access) {
 
 			// Старый Redmine может вернуть меньше записей, чем запрошено.
 			offset += items.length
+
+			// Итог времени требует ровно столько уникальных записей, сколько объявлено на первой странице.
+			if (collection === 'time_entries') {
+				expectedTotal ??= page.total_count
+
+				if (page.total_count !== expectedTotal || rows.size !== offset || offset > expectedTotal) {
+					throw new RedmineError(502, 'invalid_page')
+				}
+			}
 
 			if (offset >= page.total_count) {
 				return Array.from(rows.values())

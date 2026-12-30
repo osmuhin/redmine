@@ -60,6 +60,28 @@ function filename(name: string, status = 400) {
 	return encodeURIComponent(name).replace(/['()*]/g, c => '%' + c.charCodeAt(0).toString(16))
 }
 
+/** Проверяет размер распакованного файла по мере чтения, в том числе без Content-Length. */
+function checkedFileStream(stream: ReadableStream<Uint8Array>, size: number) {
+	let remaining = size
+
+	return stream.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
+		transform(chunk, controller) {
+			remaining -= chunk.byteLength
+
+			if (remaining < 0) {
+				throw new RedmineError(502, 'invalid_response')
+			}
+
+			controller.enqueue(chunk)
+		},
+		flush() {
+			if (remaining !== 0) {
+				throw new RedmineError(502, 'invalid_response')
+			}
+		}
+	}))
+}
+
 /**
  * Создаёт клиент Redmine для одной сессии обёртки.
  * Все методы используют общий транспорт с персональным ключом и отдельным хранилищем cookies.
@@ -155,7 +177,7 @@ export function createRedmineClient(access: Access) {
 		attach: (id: number, uploads: Upload[]) => issues.update(id, { uploads }),
 		/**
 		 * Повторно читает вложения доступной задачи и строит адрес скачивания по ID и имени файла.
-		 * Отбрасывает HTML вместо файла, если в данных задачи вложение не объявлено как HTML.
+		 * Проверяет полноту ответа и отбрасывает HTML вместо файла, если вложение не объявлено как HTML.
 		 *
 		 * @param id - Номер задачи, которой должно принадлежать вложение.
 		 * @param fileId - Номер вложения в Redmine.
@@ -178,14 +200,24 @@ export function createRedmineClient(access: Access) {
 			const encodedName = filename(name, 502)
 			const path = 'attachments/download/' + fileId + '/' + encodedName
 			const response = await http.request(path, { signal, timeout: 120000 })
+			const { body, headers } = response
+			const partial = response.status !== 200 || headers.has('content-range')
+			const unexpectedHtml = isHtml(headers.get('content-type')) && !isHtml(file.content_type)
 
-			if (!response.body || (isHtml(response.headers.get('content-type')) && !isHtml(file.content_type))) {
+			// При сжатии Content-Length относится к переданным по сети байтам, а fetch уже распаковал тело.
+			const length = headers.get('content-length')
+			const encoding = headers.get('content-encoding')?.toLowerCase()
+			const wrongSize = file.filesize != null && length !== null && (!encoding || encoding === 'identity') && Number(length) !== file.filesize
+
+			if (!body || partial || unexpectedHtml || wrongSize) {
 				await discardBody(response)
 
 				throw new RedmineError(502, 'invalid_response')
 			}
 
-			return { name, encodedName, stream: response.body }
+			const stream = file.filesize == null ? body : checkedFileStream(body, file.filesize)
+
+			return { name, encodedName, stream }
 		}
 	}
 

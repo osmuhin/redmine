@@ -126,17 +126,24 @@ test('a null subject does not block a verified attachment download', async t => 
 	await assert.rejects(rm.files.download(7, 9), { statusCode: 404 })
 })
 
-test('a repeated final page cannot confirm an incomplete list of time entries', async t => {
-	const entries = [1, 2].map(id => ({ id, user: { id: 42 }, spent_on: '2026-03-01', hours: 1 }))
+for (const [scenario, ids, total] of [
+	['a repeated page', [1, 2, 1, 2], 4],
+	['overlapping pages', [1, 2, 2, 3], 4],
+	['a duplicate on one page', [1, 1, 3, 4], 4],
+	['a changed total', [1, 2, 3], 3],
+	['more rows than expected', [1, 2, 3, 4, 5], 4]
+]) {
+	test('time entries reject ' + scenario, async t => {
+		const rm = client(t, (path, req) => {
+			const offset = Number(new URL(req.url).searchParams.get('offset'))
+			const entries = (offset === 0 ? ids.slice(0, 2) : ids.slice(2)).map(id => ({ id, user: { id: 42 }, spent_on: '2026-03-01', hours: 1 }))
 
-	const rm = client(t, (path, req) => {
-		const offset = Number(new URL(req.url).searchParams.get('offset'))
+			return Response.json({ time_entries: entries, offset, total_count: offset === 0 ? 4 : total })
+		})
 
-		return Response.json({ time_entries: entries, offset, total_count: 4 })
+		await assert.rejects(rm.timeEntries.list(), { statusCode: 502, code: 'invalid_page' })
 	})
-
-	await assert.rejects(rm.timeEntries.list(), { statusCode: 502, code: 'invalid_page' })
-})
+}
 
 test('overlapping pages still contribute new issues and keep each ID once', async t => {
 	const rm = client(t, (path, req) => {
@@ -168,6 +175,28 @@ test('download rejects unexpected HTML before streaming but allows a declared HT
 	const { stream } = await rm.files.download(7, 8)
 
 	assert.equal(await new Response(stream).text(), '<p>Report</p>')
+})
+
+test('download checks the decoded byte count even without a comparable Content-Length', async t => {
+	const file = { id: 8, filename: 'report.txt', filesize: 3 }
+	let response
+	const rm = client(t, path => path.startsWith('issues/') ? Response.json({ issue: { id: 7, subject: 'Test', attachments: [file] } }) : response)
+
+	for (const text of ['aa', 'abcd']) {
+		response = new Response(text)
+
+		const { stream } = await rm.files.download(7, 8)
+
+		await assert.rejects(new Response(stream).arrayBuffer(), { statusCode: 502, code: 'invalid_response' })
+	}
+
+	// fetch уже распаковал тело, а Content-Length описывает сжатый файл.
+	response = new Response('€', { headers: { 'content-encoding': 'gzip', 'content-length': '23' } })
+	assert.equal(await new Response((await rm.files.download(7, 8)).stream).text(), '€')
+
+	file.filesize = 0
+	response = new Response('')
+	assert.equal(await new Response((await rm.files.download(7, 8)).stream).text(), '')
 })
 
 test('issue history preserves field changes when Redmine returns null notes', async t => {
@@ -610,7 +639,7 @@ function journals(t, options = {}) {
 
 			const html = `<form id="journal-8-form" action="${action}" data-remote="true" method="post">
 				<input name="_method" type="hidden" value="put">
-				${field('notes', '<textarea name="journal[notes]">\n' + notes + '</textarea>')}
+				${field('notes', '<textarea name="journal[notes]"' + (options.readonly ? ' readonly' : '') + '>\n' + notes + '</textarea>')}
 				${options.private ? field('private_notes', '<input type="checkbox" name="journal[private_notes]" checked="checked" value="1">') : ''}
 				</form>`
 
@@ -670,6 +699,13 @@ for (const disabled of ['notes', 'private_notes']) {
 		assert.equal(writes.length, 0)
 	})
 }
+
+test('a readonly journal textarea prevents submitting an edit', async t => {
+	const { rm, original, writes } = journals(t, { readonly: true })
+
+	await assert.rejects(rm.comments.edit(7, original, 'Updated'), { code: 'unsupported_journal_form' })
+	assert.equal(writes.length, 0)
+})
 
 test('a remaining journal must explicitly report empty notes to confirm deletion', async t => {
 	const details = [{ name: 'status_id', old_value: '1', new_value: '2' }]
@@ -804,10 +840,36 @@ test('comment permissions accept a trailing slash only for the signed-in user', 
 	await assert.rejects(rm.comments.permissions(7), { statusCode: 403, code: 'wrong_account' })
 })
 
-test('never accepts a login page in place of a successful REST write', async t => {
-	const rm = client(t, () => new Response('<form>Sign in</form>', { headers: { 'Content-Type': 'text/html' } }))
+for (const [scenario, response] of [
+	['a login page', new Response('<form>Sign in</form>', { headers: { 'Content-Type': 'text/html' } })],
+	['an accepted but pending write', new Response(null, { status: 202 })],
+	['a JSON error', Response.json({ errors: ['private upstream details'] })],
+	['unrecognized content', new Response('failed')]
+]) {
+	test('REST update rejects ' + scenario + ' without retrying', async t => {
+		const rm = client(t, () => response)
 
-	await assert.rejects(rm.issues.update(7, { subject: 'Test' }), { statusCode: 502 })
+		await assert.rejects(rm.issues.update(7, { subject: 'Test' }), { statusCode: 502, code: 'invalid_response', message: 'invalid_response' })
+		assert.equal(globalThis.fetch.mock.callCount(), 1)
+		assert.ok(response.body === null || response.bodyUsed)
+	})
+}
+
+test('REST writes still accept empty legacy success responses', async t => {
+	const replies = [new Response(' '), Response.json({}), new Response(null, { status: 201 })]
+	const rm = client(t, () => replies.shift())
+
+	await rm.issues.update(7, { status_id: 2 })
+	await rm.timeEntries.remove(5)
+	await rm.watchers.add(7, 42)
+	assert.equal(globalThis.fetch.mock.callCount(), 3)
+})
+
+test('a pending POST cannot confirm creation even when it includes an ID', async t => {
+	const rm = client(t, () => Response.json({ issue: { id: 9 } }, { status: 202 }))
+
+	await assert.rejects(rm.issues.create({ project_id: 1, subject: 'Test' }), { statusCode: 502, code: 'invalid_response' })
+	assert.equal(globalThis.fetch.mock.callCount(), 1)
 })
 
 test('a permission check returns journal actions without disclosing HTML or tokens', async t => {
@@ -1031,7 +1093,7 @@ test('queued cookie requests stop on logout without blocking another device or R
 	revokeSession(db, token)
 	pending.resolve(new Response(page, { headers: { 'set-cookie': 'sid=late; Path=/rm' } }))
 	await first
-	await assert.rejects(queued, { statusCode: 401 })
+	await assert.rejects(queued, { statusCode: 401, code: 'session_expired' })
 	assert.deepEqual(paths, ['/rm/issues/1', '/rm/issues/3.json', '/rm/issues/4'])
 	assert.equal(readRedmineAccess(db, token), null)
 })
@@ -1109,7 +1171,7 @@ test('web cookies persist encrypted across clients and stale responses cannot ov
 })
 
 /** Моделирует отправку приватного комментария и последующую сверку поля private_notes. */
-function privateComment(t, { status = 204, flag, disabled }) {
+function privateComment(t, { status = 204, flag, disabled, readonly }) {
 	let writes = 0
 	const entries = []
 
@@ -1117,7 +1179,7 @@ function privateComment(t, { status = 204, flag, disabled }) {
 		if (path === 'issues/7') {
 			return new Response(`<div id="loggedas"><a href="/rm/users/42">Test</a></div>
 			<form id="issue-form" action="/rm/issues/7">
-				<fieldset ${disabled === 'notes' ? 'disabled' : ''}><textarea name="issue[notes]"></textarea></fieldset>
+				<fieldset ${disabled === 'notes' ? 'disabled' : ''}><textarea name="issue[notes]" ${readonly ? 'readonly' : ''}></textarea></fieldset>
 				<fieldset ${disabled === 'private_notes' ? 'disabled' : ''}><label><input type="checkbox" name="issue[private_notes]" value="1"></label></fieldset>
 			</form>`)
 		}
@@ -1150,6 +1212,18 @@ for (const disabled of ['notes', 'private_notes']) {
 		assert.equal(rights.canAddPrivate, false)
 	})
 }
+
+test('a readonly issue textarea disables both permissions and prevents a private write', async t => {
+	const { rm, result, writes } = privateComment(t, { readonly: true })
+
+	await assert.rejects(result, { statusCode: 403, code: 'private_notes_unavailable' })
+	assert.equal(writes(), 0)
+
+	const rights = await rm.comments.permissions(7)
+
+	assert.equal(rights.canAdd, false)
+	assert.equal(rights.canAddPrivate, false)
+})
 
 test('private add explicitly requests privacy and never falls back to public on rejection', async t => {
 	const { result, writes } = privateComment(t, { status: 403 })
