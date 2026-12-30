@@ -44,7 +44,7 @@ export interface IssueDetails extends IssuePreview {
 	estimatedHours: number | null
 	watchers: string[]
 	customFields: { name: string; value: string }[]
-	attachments: { id: number; name: string; size: number; date: string | null }[]
+	attachments: { id: number; name: string; size: number | null; date: string | null }[]
 	children: IssueLink[]
 	related: IssueLink[]
 	journals: IssueJournal[]

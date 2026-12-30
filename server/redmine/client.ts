@@ -20,6 +20,33 @@ function resource<T extends { id: number }>(item: T | undefined, id?: number) {
 }
 
 /**
+ * Заменяет пустые поля только для отображения карточки.
+ * Для записи комментариев нужна полная история без пропущенных записей и изменений.
+ */
+function prepareForDisplay(issue: Detail) {
+	if (issue.subject === null) {
+		issue.subject = 'Задача #' + issue.id
+	}
+
+	if (issue.journals == null) {
+		issue.journals = []
+	}
+
+	if (Array.isArray(issue.journals)) {
+		issue.journals = issue.journals.filter(item => item != null && item.id !== null)
+
+		for (const item of issue.journals) {
+			item.private_notes ??= false
+			item.details ??= []
+
+			if (Array.isArray(item.details)) {
+				item.details = item.details.filter(change => change != null && change.name !== null)
+			}
+		}
+	}
+}
+
+/**
  * Проверяет историю до передачи в карточку или клиент комментариев.
  * Redmine может не прислать раздел, но каждый полученный ID должен однозначно определять запись.
  */
@@ -37,7 +64,7 @@ function validateJournals(journals: Detail['journals']) {
 	for (const journal of journals) {
 		const { id, notes, private_notes, details } = resource(journal)
 
-		if (ids.has(id) || (notes !== undefined && typeof notes !== 'string')) {
+		if (ids.has(id) || (notes != null && typeof notes !== 'string')) {
 			throw new RedmineError(502, 'invalid_response')
 		}
 
@@ -125,10 +152,15 @@ export function createRedmineClient(access: Access) {
 		 * Загружает задачу по ID, проверяет заголовок и структуру полученной истории.
 		 *
 		 * @param include - Разделы через запятую. По умолчанию запрашивает историю, вложения, связи, подзадачи и наблюдателей.
+		 * @param mode - Для карточки допускает пропуски в истории, для остальных вызовов сохраняет строгую проверку.
 		 */
-		async get(id: number, include = 'journals,attachments,relations,children,watchers') {
+		async get(id: number, include = 'journals,attachments,relations,children,watchers', mode: 'strict' | 'display' = 'strict') {
 			const data = await http.json<{ issue: Detail }>('issues/' + validId(id) + '.json', { query: { include } })
 			const issue = resource(data?.issue, id)
+
+			if (mode === 'display') {
+				prepareForDisplay(issue)
+			}
 
 			if (typeof issue.subject !== 'string') {
 				throw new RedmineError(502, 'invalid_response')
@@ -181,7 +213,7 @@ export function createRedmineClient(access: Access) {
 			validId(fileId)
 
 			const issue = await issues.get(id, 'attachments')
-			const file = issue.attachments?.find(item => item.id === fileId)
+			const file = issue.attachments?.find(item => item?.id === fileId)
 
 			if (!file) {
 				throw new RedmineError(404)

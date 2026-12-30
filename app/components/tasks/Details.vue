@@ -2,15 +2,13 @@
 	<section aria-label="Сведения о задаче">
 		<UiTabs class="details relative -mt-2" v-model="current" label="Сведения о задаче" :items="tabs">
 			<template #description>
-				<template v-if="issue">
-					<p class="whitespace-pre-wrap text-body">{{ issue.description || 'Нет описания.' }}</p>
-				</template>
+				<TasksTextile v-if="issue" :text="issue.description || 'Нет описания.'" />
 
 				<UiButton class="absolute top-1 right-0 text-sm text-secondary md:static md:mx-auto md:mb-3 md:flex md:text-link" v-else variant="text" icon="pencil">
 					Редактировать описание
 				</UiButton>
 
-				<div class="text-body" v-if="!issue">
+				<div class="text-body/85" v-if="!issue">
 					<p>При авторизации через API часть запросов возвращает 401, хотя токен действителен. Ошибка воспроизводится после обновления сессии и затрагивает интеграции корпоративного портала.</p>
 					<h3 class="mt-5 mb-1 font-semibold text-primary">Ожидаемое поведение</h3>
 					<p>Запросы с действующим токеном проходят без повторного входа.</p>
@@ -86,7 +84,7 @@ const files = computed(() => props.issue ? props.issue.attachments.map(file => (
 	href: '/api/issues/' + props.issue!.id + '/attachments/' + file.id,
 	icon: /\.(png|jpe?g|gif|webp)$/i.test(file.name) ? 'heroicons:photo' : 'heroicons:document-text',
 	color: 'text-link',
-	size: fileSize(file.size),
+	size: file.size == null ? '—' : fileSize(file.size),
 	date: taskDate(file.date)
 })) : [
 	{ name: 'auth-error.log', size: '24 КБ', icon: 'heroicons:document-text', color: 'text-link' },

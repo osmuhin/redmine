@@ -1,7 +1,8 @@
+import { isPositiveId } from '#shared/utils/id'
 import type { IssueDetails, IssueJournal, IssueLink } from '#shared/types/issue'
 import type { RedmineClient } from './client'
 import type { Change, Detail, LinkedIssue, Named } from './types'
-import { issuePreview } from './preview'
+import { issuePreview } from './preview.ts'
 
 const relations = new Map([
 	['relates', ['Связана с', 'Связана с']],
@@ -16,14 +17,16 @@ const relations = new Map([
  * Запрашивает сведения по группам до 100 уникальных ID. При сбое использует уже полученные данные.
  */
 async function links(client: RedmineClient, issue: Detail) {
-	const children = issue.children ?? []
+	const children = (issue.children ?? []).filter(child => isPositiveId(child?.id))
 
-	const related = (issue.relations ?? []).map(item => {
+	const related = (issue.relations ?? []).filter(item =>
+		isPositiveId(item?.issue_id) && isPositiveId(item.issue_to_id) && (item.issue_id === issue.id || item.issue_to_id === issue.id)
+	).map(item => {
 		const direct = item.issue_id === issue.id
 
 		return {
 			id: direct ? item.issue_to_id : item.issue_id,
-			relation: relations.get(item.relation_type)?.[direct ? 0 : 1] ?? item.relation_type
+			relation: relations.get(item.relation_type)?.[direct ? 0 : 1] ?? item.relation_type ?? '—'
 		}
 	})
 
@@ -85,7 +88,7 @@ function indexNames(items: ({ id?: number; name: string } | undefined)[]) {
 	const index = new Map<number, string>()
 
 	for (const item of items) {
-		if (item?.id !== undefined && !index.has(item.id)) {
+		if (item?.id != null && item.name != null && !index.has(item.id)) {
 			index.set(item.id, item.name)
 		}
 	}
@@ -179,7 +182,7 @@ function hours(value: string | number | undefined) {
  * @returns Поля для отображения в обёртке, включая метаданные вложений без прямых адресов скачивания.
  */
 export async function issueDetails(client: RedmineClient, id: number): Promise<IssueDetails> {
-	const issue = await client.issues.get(id)
+	const issue = await client.issues.get(id, undefined, 'display')
 	const projectId = issue.project?.id
 
 	const [project, linked, journals] = await Promise.all([
@@ -204,9 +207,14 @@ export async function issueDetails(client: RedmineClient, id: number): Promise<I
 		progress: issue.done_ratio ?? null,
 		spentHours: hours(issue.spent_hours),
 		estimatedHours: hours(issue.estimated_hours),
-		watchers: (issue.watchers ?? []).map(user => user.name),
-		customFields: (issue.custom_fields ?? []).map(({ name, value }) => ({ name, value: Array.isArray(value) ? value.join(', ') : String(value ?? '') })),
-		attachments: (issue.attachments ?? []).map(file => ({ id: file.id, name: file.filename, size: file.filesize, date: file.created_on ?? null })),
+		watchers: (issue.watchers ?? []).filter(user => user?.name).map(user => user.name),
+		customFields: (issue.custom_fields ?? []).filter(field => field != null).map(({ id, name, value }) => ({
+			name: name ?? 'Поле #' + id,
+			value: Array.isArray(value) ? value.filter(item => item != null).join(', ') : String(value ?? '')
+		})),
+		attachments: (issue.attachments ?? []).filter(file => isPositiveId(file?.id) && file.filename).map(file => ({
+			id: file.id, name: file.filename, size: file.filesize ?? null, date: file.created_on ?? null
+		})),
 		journals
 	}
 }

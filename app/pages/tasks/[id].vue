@@ -58,7 +58,7 @@
 					<UiClickable class="hover:underline" v-for="link in projectLinks" :key="link">{{ link }}</UiClickable>
 				</div>
 
-				<div class="text-body">
+				<div class="text-body/85">
 					<p>Портал объединяет сервисы для сотрудников и руководителей.</p>
 
 					<ol class="mb-5 list-inside list-decimal">
@@ -73,7 +73,7 @@
 
 			<section v-else-if="issue?.projectDescription" aria-labelledby="project-title">
 				<h2 class="mb-4 border-b border-border pb-4 text-xl leading-7 font-semibold sm:text-lg" id="project-title">О проекте · {{ issue.project }}</h2>
-				<p class="whitespace-pre-wrap text-body">{{ issue.projectDescription }}</p>
+				<TasksTextile :text="issue.projectDescription" />
 			</section>
 
 			<TasksDetails :issue />

@@ -27,7 +27,7 @@
 				</div>
 
 				<div class="text-body sm:col-span-full">
-					<p class="whitespace-pre-wrap" v-if="entry.message">{{ entry.message }}</p>
+					<TasksTextile v-if="entry.message" :text="entry.message" />
 
 					<template v-if="!hideChanges">
 						<div class="mt-3 flex flex-wrap items-center gap-3 rounded-(--ui-radius-base) bg-highlight px-4 py-3 text-sm leading-5 font-semibold inset-ring inset-ring-border sm:gap-2 xs:px-2" v-for="(change, index) in entry.changes" :key="index">

@@ -39,7 +39,7 @@ const statuses = [
 	{ id: 'Новая', label: 'Новая', color: 'text-secondary' },
 	{ id: 'В работе', label: 'В работе', color: 'text-success' },
 	{ id: 'На проверке', label: 'На проверке', color: 'text-accent' },
-	{ id: 'Решена', label: 'Решена', color: 'text-info' }
+	{ id: 'Решена', label: 'Решена', color: 'text-success' }
 ]
 
 const people = (names: string[]) => names.map(label => ({ id: label, label }))

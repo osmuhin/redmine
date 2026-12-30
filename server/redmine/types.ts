@@ -27,7 +27,7 @@ export interface Journal {
 	id: number
 	created_on?: string
 	user?: Named
-	notes?: string
+	notes?: string | null
 	private_notes?: boolean
 	details?: Change[]
 }

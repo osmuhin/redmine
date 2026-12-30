@@ -1,0 +1,72 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { CookieJar } from 'tough-cookie'
+import { createRedmineClient } from '../server/redmine/client.ts'
+import { issueDetails } from '../server/redmine/detail.ts'
+
+function client(t, fields) {
+	t.mock.method(globalThis, 'fetch', async url => {
+		if (url.pathname === '/issues.json') {
+			return Response.json({ issues: [], total_count: 0, offset: 0 })
+		}
+
+		return Response.json({ issue: { id: 7, subject: 'Test', ...fields } })
+	})
+
+	return createRedmineClient({ base: new URL('https://example.test/'), cookies: new CookieJar().serializeSync(), userId: 42, apiKey: 'test' })
+}
+
+test('empty Redmine collections produce an empty card history without authorizing comment writes', async t => {
+	const rm = client(t, { journals: null, watchers: null, custom_fields: null, children: null, relations: null, attachments: null })
+	const card = await issueDetails(rm, 7)
+
+	for (const key of ['journals', 'watchers', 'customFields', 'children', 'related', 'attachments']) {
+		assert.deepEqual(card[key], [])
+	}
+
+	await assert.rejects(rm.comments.add(7, 'Test'), { statusCode: 502 })
+})
+
+test('card uses its number when the subject is null', async t => {
+	const rm = client(t, { subject: null })
+
+	assert.equal((await issueDetails(rm, 7)).title, 'Задача #7')
+	await assert.rejects(rm.issues.get(7), { statusCode: 502 })
+})
+
+test('card keeps valid comments and changes alongside null history fields', async t => {
+	const rm = client(t, {
+		journals: [
+			null,
+			{ id: null, notes: null },
+			{ id: 2, notes: 'Hello', private_notes: null, details: null, user: null },
+			{ id: 1, notes: null, details: [null, { name: null }, { name: 'subject', old_value: null, new_value: 'Test' }] }
+		]
+	})
+
+	const card = await issueDetails(rm, 7)
+
+	assert.equal(card.journals.length, 2)
+	assert.equal(card.journals[0].notes, 'Hello')
+	assert.deepEqual(card.journals[0].changes, [])
+	assert.deepEqual(card.journals[1].changes, [{ label: 'Тема', from: '—', to: 'Test' }])
+	await assert.rejects(rm.issues.get(7, 'journals'), { statusCode: 502 })
+})
+
+test('null rows do not hide valid observers, fields, attachments or links', async t => {
+	const rm = client(t, {
+		watchers: [null, { name: null }, { name: 'Tester' }],
+		custom_fields: [null, { id: 1, name: 'Platform', value: null }],
+		attachments: [null, { id: 1, filename: null }, { id: 2, filename: 'test.txt', filesize: null }],
+		children: [null, { id: null }, { id: 3, subject: null }],
+		relations: [null, { issue_id: 7, issue_to_id: null }, { issue_id: 7, issue_to_id: 4, relation_type: null }]
+	})
+
+	const card = await issueDetails(rm, 7)
+
+	assert.deepEqual(card.watchers, ['Tester'])
+	assert.deepEqual(card.customFields, [{ name: 'Platform', value: '' }])
+	assert.deepEqual(card.attachments, [{ id: 2, name: 'test.txt', size: null, date: null }])
+	assert.deepEqual(card.children.map(item => item.title), ['Задача #3'])
+	assert.deepEqual(card.related.map(item => item.id), [4])
+})

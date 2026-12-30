@@ -130,6 +130,17 @@ test('download rejects unexpected HTML before streaming but allows a declared HT
 	assert.equal(await new Response(stream).text(), '<p>Report</p>')
 })
 
+test('issue history preserves field changes when Redmine returns null notes', async t => {
+	const journals = [
+		{ id: 1, notes: null, details: [{ property: 'attr', name: 'status_id', old_value: '1', new_value: '2' }] },
+		{ id: 2, notes: 'Test' }
+	]
+
+	const rm = client(t, () => Response.json({ issue: { id: 7, subject: 'Test', journals } }))
+
+	assert.deepEqual((await rm.issues.get(7)).journals, journals)
+})
+
 test('issue history rejects malformed fields and duplicate IDs, preserving optional fields', async t => {
 	let journals
 	const rm = client(t, () => Response.json({ issue: { id: 7, subject: 'Test', journals } }))
