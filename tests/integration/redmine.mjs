@@ -258,6 +258,11 @@ export async function startFixture(t, { yandex = false } = {}) {
 					user.api_key = auth.apiKey
 				}
 
+				// Даже успешный Basic может вернуть свои cookies. Для выхода нужна исходная веб-сессия.
+				if (req.headers.authorization) {
+					res.setHeader('Set-Cookie', '_redmine_session=basic; Path=/rm; HttpOnly')
+				}
+
 				return res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ user }))
 			}
 

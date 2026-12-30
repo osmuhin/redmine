@@ -1,4 +1,5 @@
 import { CookieJar, type SerializedCookieJar } from 'tough-cookie'
+import { applyCookies, discardBody, isHtml, localUrl, readJson, RedmineError, send } from './http.ts'
 
 export interface Access {
 	base: URL
@@ -8,18 +9,6 @@ export interface Access {
 	saveCookies?: (cookies: SerializedCookieJar) => void
 }
 
-export class RedmineError extends Error {
-	statusCode: number
-	code: string
-
-	/** Сохраняет HTTP-статус и внутренний код причины без тела ответа Redmine. */
-	constructor(statusCode: number, code = 'redmine_error') {
-		super(code)
-		this.statusCode = statusCode
-		this.code = code
-	}
-}
-
 /** Проверяет, что ID можно точно представить положительным целым числом и подставить в путь запроса. */
 export function validId(id: number) {
 	if (!Number.isSafeInteger(id) || id < 1) {
@@ -27,29 +16,6 @@ export function validId(id: number) {
 	}
 
 	return id
-}
-
-/** Освобождает ненужный поток. Его обрыв после получения заголовков не меняет известный HTTP-статус. */
-export async function discardBody(response: Response) {
-	await response.body?.cancel().catch(() => {})
-}
-
-/** Распознаёт HTML и XHTML независимо от регистра заголовка и параметра кодировки. */
-export function isHtml(type?: string | null) {
-	const mime = type?.split(';')[0]?.trim().toLowerCase()
-
-	return mime === 'text/html' || mime === 'application/xhtml+xml'
-}
-
-/** Разрешает только адреса внутри каталога установки Redmine без встроенных реквизитов. */
-export function localUrl(base: URL, path: string) {
-	const url = URL.parse(path, base)
-
-	if (!url || url.origin !== base.origin || !url.pathname.startsWith(base.pathname) || url.username || url.password) {
-		throw new RedmineError(502, 'invalid_url')
-	}
-
-	return url
 }
 
 type Params = Record<string, string | number | undefined>
@@ -72,10 +38,6 @@ export function transport(access: Access) {
 	const { base, apiKey } = access
 	const jar = CookieJar.deserializeSync(access.cookies)
 
-	function local(path: string) {
-		return localUrl(base, path)
-	}
-
 	/**
 	 * Отправляет один запрос на проверенный адрес без автоматических перенаправлений.
 	 * Для REST предпочитает персональный ключ. Обновляет cookies только при работе через веб-сессию.
@@ -85,7 +47,7 @@ export function transport(access: Access) {
 	 * @throws RedmineError при отказе Redmine, истечении веб-сессии, сетевой ошибке или отмене запроса.
 	 */
 	async function request(path: string, options: RequestOptions = {}) {
-		const url = local(path)
+		const url = localUrl(base, path)
 		const { web, method, body, query, contentType, signal = AbortSignal.timeout(15000) } = options
 		const headers = new Headers()
 
@@ -115,7 +77,7 @@ export function transport(access: Access) {
 			}
 
 			if (web.referer) {
-				headers.set('Referer', local(web.referer).href)
+				headers.set('Referer', localUrl(base, web.referer).href)
 			}
 
 			if (web.csrf) {
@@ -133,17 +95,12 @@ export function transport(access: Access) {
 			headers.set('Content-Type', contentType)
 		}
 
-		const response = await fetch(url, { signal, headers, method, body, redirect: 'manual' }).catch(() => {
-			throw new RedmineError(signal.aborted ? 504 : 502, 'network')
-		})
-
+		const response = await send(url, { signal, headers, method, body })
 		const sentCookie = headers.get('cookie')
 
 		// Параллельный запрос из того же клиента мог уже заменить отправленные cookies.
 		if (sentCookie && response.headers.has('set-cookie') && sentCookie === jar.getCookieStringSync(url.href)) {
-			for (const cookie of response.headers.getSetCookie()) {
-				jar.setCookieSync(cookie, url.href, { ignoreError: true })
-			}
+			applyCookies(jar, url, response)
 
 			try {
 				access.saveCookies?.(jar.serializeSync())
@@ -160,10 +117,13 @@ export function transport(access: Access) {
 		if (!response.ok) {
 			await discardBody(response)
 
-			const location = response.headers.get('location')
+			if (web) {
+				const location = response.status >= 300 && response.status < 400 ? response.headers.get('location') : null
+				const toLogin = location && localUrl(base, location, url).pathname === localUrl(base, 'login').pathname
 
-			if (web && (response.status === 401 || (location && URL.parse(location, url)?.pathname === local('login').pathname))) {
-				throw new RedmineError(401, 'web_session_expired')
+				if (response.status === 401 || toLogin) {
+					throw new RedmineError(401, 'web_session_expired')
+				}
 			}
 
 			const status = [400, 401, 403, 404, 409, 413, 422, 429].includes(response.status) ? response.status : 502
@@ -176,11 +136,7 @@ export function transport(access: Access) {
 
 	/** Разбирает тело ответа как JSON. Проверка структуры полученного объекта остаётся за вызывающим методом. */
 	async function json<T>(path: string, options: RequestOptions = {}): Promise<T> {
-		const response = await request(path, options)
-
-		return response.json().catch(() => {
-			throw new RedmineError(502, 'invalid_response')
-		})
+		return readJson<T>(await request(path, options))
 	}
 
 	/**
@@ -240,7 +196,7 @@ export function transport(access: Access) {
 		} while (true)
 	}
 
-	return { base, request, json, list, write, local }
+	return { base, request, json, list, write }
 }
 
 export type Transport = ReturnType<typeof transport>

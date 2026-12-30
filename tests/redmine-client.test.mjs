@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { CookieJar } from 'tough-cookie'
+import { loginRedmine } from '../server/redmine/auth.ts'
 import { createRedmineClient } from '../server/redmine/client.ts'
 
 const base = new URL('https://example.test/rm/')
@@ -161,6 +162,45 @@ test('invalid path segments, foreign redirects and upstream validation errors do
 	await assert.rejects(async () => rm.issues.update(5, { subject: 'Test' }), { statusCode: 502 })
 	await assert.rejects(async () => rm.timeEntries.create({ project_id: 7, hours: 2 }), error => error.statusCode === 422 && !error.message.includes('sensitive'))
 	assert.equal(requests, 2)
+})
+
+test('only a redirect to this Redmine login page indicates an expired web session', async t => {
+	let location = '../login?back_url=test'
+	const rm = client(t, () => new Response(null, { status: 302, headers: { location } }))
+
+	await assert.rejects(rm.comments.permissions(7), { statusCode: 401, code: 'web_session_expired' })
+	location = 'https://other.invalid/rm/login'
+	await assert.rejects(rm.comments.permissions(7), { statusCode: 502, code: 'invalid_url' })
+})
+
+test('login and authenticated requests hide network failure details', async t => {
+	const rm = client(t, () => {
+		throw new Error('private upstream details')
+	})
+
+	const failure = { statusCode: 502, code: 'network', message: 'network' }
+
+	await assert.rejects(loginRedmine(base, { login: 'test', password: 'demo' }), failure)
+	await assert.rejects(rm.currentUser(), failure)
+})
+
+test('login and authenticated requests reject malformed profile JSON without exposing its contents', async t => {
+	const rm = client(t, (path, req) => {
+		if (path === 'login' && req.method === 'GET') {
+			return new Response('<form method="post"><input name="username"><input name="password"><input name="authenticity_token" value="token"></form>')
+		}
+
+		if (path === 'login') {
+			return new Response('<div id="loggedas"><a href="/rm/users/42">Test</a></div>', { headers: { 'set-cookie': 'sid=logged-in; Path=/rm' } })
+		}
+
+		return new Response('private upstream details')
+	})
+
+	const failure = { statusCode: 502, code: 'invalid_response', message: 'invalid_response' }
+
+	await assert.rejects(loginRedmine(base, { login: 'test', password: 'demo' }), failure)
+	await assert.rejects(rm.currentUser(), failure)
 })
 
 test('adding a note confirms the new journal by author and ID even if the response is lost', async t => {

@@ -1,7 +1,8 @@
 import { isDeepStrictEqual } from 'node:util'
 import { parse } from 'node-html-parser'
+import { discardBody, localUrl, RedmineError } from './http.ts'
 import { editFields, journalActions, normalize } from './journal-form.ts'
-import { discardBody, RedmineError, validId, type Transport } from './transport.ts'
+import { validId, type Transport } from './transport.ts'
 import type { Detail, Journal } from './types.ts'
 import { getWebUserId } from './user.ts'
 
@@ -73,7 +74,7 @@ export function commentClient(http: Transport, userId: number, getIssue: (id: nu
 
 		const form = html.querySelector('form#issue-form')
 		const privateField = form?.querySelector('input[type=checkbox][name="issue[private_notes]"]')
-		const canAdd = !!form?.querySelector('textarea[name="issue[notes]"]:not([disabled])') && form.getAttribute('action') === http.local(path).pathname
+		const canAdd = !!form?.querySelector('textarea[name="issue[notes]"]:not([disabled])') && form.getAttribute('action') === localUrl(http.base, path).pathname
 
 		return { html, canAdd, canAddPrivate: canAdd && !!privateField && !privateField.hasAttribute('disabled') }
 	}
@@ -152,7 +153,7 @@ export function commentClient(http: Transport, userId: number, getIssue: (id: nu
 	async function permissions(id: number) {
 		const { html, canAdd, canAddPrivate } = await issuePage(id)
 		const entries = new Map<number, { canEdit: boolean; canDelete: boolean }>()
-		const prefix = http.local('journals/').pathname
+		const prefix = localUrl(http.base, 'journals/').pathname
 
 		for (const change of html.querySelectorAll('.journal[id^=change-]')) {
 			const key = Number(change.id.slice('change-'.length))
@@ -176,7 +177,7 @@ export function commentClient(http: Transport, userId: number, getIssue: (id: nu
 	async function prepare(id: number, original: Original, action: 'canEdit' | 'canDelete') {
 		const path = 'journals/' + validId(original.id)
 		const page = await issuePage(id)
-		const route = http.local(path).pathname
+		const route = localUrl(http.base, path).pathname
 		const csrf = page.html.querySelector('meta[name=csrf-token]')?.getAttribute('content')
 		const current = (await history(id)).find(item => item.id === original.id)
 

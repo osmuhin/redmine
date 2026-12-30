@@ -2,7 +2,7 @@ import type { H3Event } from 'h3'
 import { sessionCookie } from '#server/auth/http'
 import { readRedmineAccess } from '#server/auth/sessions'
 import { createRedmineClient, type RedmineClient } from './client'
-import { RedmineError } from './transport'
+import { RedmineError } from './http'
 
 /**
  * Создаёт клиент текущего запроса по сессионной cookie и данным из SQLite.

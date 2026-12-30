@@ -1,5 +1,6 @@
 import { commentClient } from './comments.ts'
-import { discardBody, isHtml, RedmineError, transport, validId, type Access } from './transport.ts'
+import { discardBody, isHtml, RedmineError } from './http.ts'
+import { transport, validId, type Access } from './transport.ts'
 import type { Detail, IssueFields, IssueFilters, Membership, Named, NewTimeEntry, Project, Relation, RelationType, TimeEntry, TimeFields, TimeFilters, Upload } from './types.ts'
 import { currentUserPath, parseCurrentUser } from './user.ts'
 

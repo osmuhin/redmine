@@ -1,5 +1,5 @@
 import type { HTMLElement } from 'node-html-parser'
-import { localUrl, RedmineError } from './transport.ts'
+import { localUrl, RedmineError } from './http.ts'
 
 export const currentUserPath = 'users/current.json'
 

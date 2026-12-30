@@ -1,5 +1,5 @@
 import { parse, type HTMLElement } from 'node-html-parser'
-import { RedmineError } from './transport.ts'
+import { RedmineError } from './http.ts'
 import type { Journal } from './types.ts'
 
 /** Приводит переводы строк CRLF и CR к LF для сравнения текста формы с REST-историей. */

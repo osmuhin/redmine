@@ -1,5 +1,6 @@
 import { parse } from 'node-html-parser'
 import { CookieJar, type SerializedCookieJar } from 'tough-cookie'
+import { applyCookies, discardBody, localUrl, readJson, send } from './http.ts'
 import { currentUserPath, getWebUserId, parseCurrentUser } from './user.ts'
 
 export type Credentials = { login: string; password: string }
@@ -31,7 +32,7 @@ function webClient(base: URL, jar: CookieJar, timeout: number) {
 	 * @returns Конечный URL и разобранная HTML-страница.
 	 */
 	async function open(path: string, form?: URLSearchParams) {
-		let url = new URL(path, base)
+		let url = localUrl(base, path)
 
 		for (let redirects = 0; redirects <= 5; redirects++) {
 			const headers = new Headers({ cookie: jar.getCookieStringSync(url.href) })
@@ -41,21 +42,15 @@ function webClient(base: URL, jar: CookieJar, timeout: number) {
 				headers.set('Referer', url.href)
 			}
 
-			const response = await fetch(url, {
-				method: form ? 'POST' : 'GET',
-				body: form,
-				redirect: 'manual',
-				headers,
-				signal
-			})
+			const response = await send(url, { method: form ? 'POST' : 'GET', body: form, headers, signal })
 
-			for (const cookie of response.headers.getSetCookie()) jar.setCookieSync(cookie, url.href, { ignoreError: true })
+			applyCookies(jar, url, response)
 
 			if (response.status === 200) {
 				return { url, html: parse(await response.text()) }
 			}
 
-			await response.body?.cancel().catch(() => {})
+			await discardBody(response)
 
 			if (response.status === 429) {
 				throw new RedmineAuthError(429)
@@ -71,12 +66,7 @@ function webClient(base: URL, jar: CookieJar, timeout: number) {
 				throw new RedmineAuthError()
 			}
 
-			url = new URL(location, url)
-
-			if (url.origin !== base.origin || url.username || url.password || !url.pathname.startsWith(base.pathname)) {
-				throw new RedmineAuthError()
-			}
-
+			url = localUrl(base, location, url)
 			form = undefined
 		}
 
@@ -90,7 +80,7 @@ function webClient(base: URL, jar: CookieJar, timeout: number) {
 	 * @returns Профиль с проверенным ID либо `null`, если REST отклонил cookies с кодом 401.
 	 */
 	async function current(basic?: Credentials) {
-		const url = new URL(currentUserPath, base)
+		const url = localUrl(base, currentUserPath)
 		const headers = new Headers({ Accept: 'application/json' })
 
 		if (basic) {
@@ -99,10 +89,10 @@ function webClient(base: URL, jar: CookieJar, timeout: number) {
 			headers.set('Cookie', jar.getCookieStringSync(url.href))
 		}
 
-		const response = await fetch(url, { headers, signal, redirect: 'manual' })
+		const response = await send(url, { headers, signal })
 
 		if (!response.ok) {
-			await response.body?.cancel().catch(() => {})
+			await discardBody(response)
 
 			if (response.status === 401 && !basic) {
 				return null
@@ -111,11 +101,11 @@ function webClient(base: URL, jar: CookieJar, timeout: number) {
 			throw new RedmineAuthError([401, 403, 429].includes(response.status) ? response.status : 502)
 		}
 
-		const profile = parseCurrentUser(await response.json())
+		const profile = parseCurrentUser(await readJson(response))
 
 		// Ответ REST с отказом или отдельной Basic-авторизацией может сбросить рабочую веб-сессию.
 		if (!basic) {
-			for (const cookie of response.headers.getSetCookie()) jar.setCookieSync(cookie, url.href, { ignoreError: true })
+			applyCookies(jar, url, response)
 		}
 
 		return profile
@@ -137,10 +127,10 @@ export async function loginRedmine(base: URL, credentials: Credentials) {
 	const web = webClient(base, jar, 12000)
 	const page = await web.open('login')
 	const form = page.html.querySelectorAll('form').find(item => item.querySelector('input[name="password"]') && item.querySelector('input[name="username"]'))
-	const action = new URL(form?.getAttribute('action') || page.url.href, page.url)
+	const action = localUrl(base, form?.getAttribute('action') || page.url.href, page.url)
 	const token = form?.querySelector('input[name="authenticity_token"]')?.getAttribute('value')
 
-	if (!token || action.href !== new URL('login', base).href || form?.getAttribute('method')?.toLowerCase() !== 'post') {
+	if (!token || action.href !== localUrl(base, 'login').href || form?.getAttribute('method')?.toLowerCase() !== 'post') {
 		throw new RedmineAuthError()
 	}
 
