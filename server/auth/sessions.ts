@@ -9,9 +9,17 @@ export function authConfig() {
 	const base = new URL(process.env.REDMINE_URL || '')
 	const key = Buffer.from(process.env.AUTH_ENCRYPTION_KEY || '', 'base64')
 
-	if (!base.pathname.endsWith('/')) base.pathname += '/'
-	if (base.username || base.password || base.search || base.hash || key.length !== 32) throw new Error('Invalid auth configuration')
-	if (base.protocol !== 'https:' && !isLocalHttp(base)) throw new Error('Redmine requires HTTPS')
+	if (!base.pathname.endsWith('/')) {
+		base.pathname += '/'
+	}
+
+	if (base.username || base.password || base.search || base.hash || key.length !== 32) {
+		throw new Error('Invalid auth configuration')
+	}
+
+	if (base.protocol !== 'https:' && !isLocalHttp(base)) {
+		throw new Error('Redmine requires HTTPS')
+	}
 
 	return { base, key }
 }
@@ -54,16 +62,18 @@ export function linkYandex(db: DatabaseSync, id: number, yandexId: string) {
 		WHERE redmine_user_id = ? AND yandex_id IS NULL
 	`).run(yandexId, id)
 
-	if (!update.changes) throw createError({ statusCode: 409 })
+	if (!update.changes) {
+		throw createError({ statusCode: 409 })
+	}
 }
 
 export type YandexGrant = {
 	yandexId: string
-	redmineId: number | null
 	session: string | null
-	pendingHash?: Uint8Array
-	saved?: Uint8Array
-}
+} & (
+	| { mode: 'confirm'; redmineId: number | null; pendingHash: Uint8Array }
+	| { mode: 'auto'; redmineId: number; saved: Uint8Array }
+)
 
 // Пока Redmine проверял пароль, пользователь мог выйти, отключить Яндекс или обновить реквизиты.
 function confirmYandex(db: DatabaseSync, id: number, grant: YandexGrant) {
@@ -71,22 +81,28 @@ function confirmYandex(db: DatabaseSync, id: number, grant: YandexGrant) {
 		throw createError({ statusCode: 410 })
 	}
 
-	if (grant.pendingHash) {
+	if (grant.mode === 'confirm') {
 		const result = db.prepare('DELETE FROM yandex_flows WHERE token_hash = ? AND state_hash IS NULL AND expires_at > unixepoch()').run(grant.pendingHash)
 
-		if (!result.changes) throw createError({ statusCode: 410 })
+		if (!result.changes) {
+			throw createError({ statusCode: 410 })
+		}
 	}
 
-	if (grant.redmineId === null) return linkYandex(db, id, grant.yandexId)
+	if (grant.redmineId === null) {
+		return linkYandex(db, id, grant.yandexId)
+	}
 
 	if (grant.redmineId !== id || !db.prepare('SELECT 1 FROM users WHERE redmine_user_id = ? AND yandex_id = ?').get(id, grant.yandexId)) {
 		throw createError({ statusCode: 409 })
 	}
 
-	if (grant.saved && !db.prepare(`
+	if (grant.mode === 'auto' && !db.prepare(`
 		SELECT 1 FROM redmine_credentials JOIN users ON users.id = user_id
 		WHERE redmine_user_id = ? AND encrypted_data = ? AND status = 'active'
-	`).get(id, grant.saved)) throw createError({ statusCode: 409 })
+	`).get(id, grant.saved)) {
+		throw createError({ statusCode: 409 })
+	}
 }
 
 export type StoredCredentials = Credentials & { apiKey?: string }
@@ -102,16 +118,20 @@ export function createSession(db: DatabaseSync, config: Config, credentials: Sto
 	try {
 		db.prepare('INSERT INTO users (redmine_user_id) VALUES (?) ON CONFLICT DO NOTHING').run(id)
 
-		if (yandex) confirmYandex(db, id, yandex)
+		if (yandex) {
+			confirmYandex(db, id, yandex)
+		}
 
 		const user = db.prepare('SELECT id, yandex_id, yandex_prompted_at FROM users WHERE redmine_user_id = ?').get(id)
 		const userId = user?.id
 
-		if (!user || typeof userId !== 'number') throw new Error('Missing local user')
+		if (!user || typeof userId !== 'number') {
+			throw new Error('Missing local user')
+		}
 
 		// Автовход использует сохранённый пароль. Повторное шифрование тех же данных
 		// изменило бы encrypted_data и прервало параллельный вход с другого устройства.
-		if (!yandex?.saved || credentials.apiKey !== login.apiKey) {
+		if (yandex?.mode !== 'auto' || credentials.apiKey !== login.apiKey) {
 			const secrets = seal(config, 'credentials:' + id, { ...credentials, apiKey: login.apiKey })
 
 			db.prepare(`
@@ -122,7 +142,9 @@ export function createSession(db: DatabaseSync, config: Config, credentials: Sto
 
 		db.prepare('DELETE FROM sessions WHERE expires_at <= unixepoch()').run()
 
-		if (previous) revokeSession(db, previous)
+		if (previous) {
+			revokeSession(db, previous)
+		}
 
 		db.prepare(`
 			INSERT INTO sessions (token_hash, user_id, method, expires_at, encrypted_cookies, key_version)
@@ -133,28 +155,34 @@ export function createSession(db: DatabaseSync, config: Config, credentials: Sto
 
 		return { token, offerYandex: !user.yandex_id && !user.yandex_prompted_at }
 	} catch (error) {
-		if (db.isTransaction) db.exec('ROLLBACK')
+		if (db.isTransaction) {
+			db.exec('ROLLBACK')
+		}
 
 		throw error
 	}
 }
 
 export function readWebSession(id: number, row: Record<string, SQLOutputValue>) {
-	if (row.key_version !== keyVersion || !(row.token_hash instanceof Uint8Array) || !(row.encrypted_cookies instanceof Uint8Array)) return null
+	if (row.key_version !== keyVersion || !(row.token_hash instanceof Uint8Array) || !(row.encrypted_cookies instanceof Uint8Array)) {
+		return null
+	}
 
 	try {
 		const config = authConfig()
-		const scope = 'session:' + id + ':' + Buffer.from(row.token_hash).toString('hex')
-		const { name, cookies } = unseal<WebSession>(config, scope, row.encrypted_cookies)
+		const binding = Buffer.from(row.token_hash).toString('hex')
+		const { name, cookies } = unseal<WebSession>(config, 'session:' + id + ':' + binding, row.encrypted_cookies)
 
-		return { user: { id, name }, cookies, base: config.base }
+		return { user: { id, name }, cookies, base: config.base, binding }
 	} catch {
 		return null
 	}
 }
 
 export function readSession(db: DatabaseSync, token?: string) {
-	if (!token || !/^[\w-]{43}$/.test(token)) return null
+	if (!token || !/^[\w-]{43}$/.test(token)) {
+		return null
+	}
 
 	const row = db.prepare(`
 		SELECT users.redmine_user_id, users.yandex_id, sessions.method, token_hash, encrypted_cookies, key_version
@@ -162,7 +190,9 @@ export function readSession(db: DatabaseSync, token?: string) {
 		WHERE token_hash = ? AND expires_at > unixepoch()
 	`).get(tokenHash(token))
 
-	if (!row) return null
+	if (!row) {
+		return null
+	}
 
 	const session = readWebSession(Number(row.redmine_user_id), row)
 
@@ -175,7 +205,9 @@ export function yandexAccount(db: DatabaseSync, yandexId: string) {
 		LEFT JOIN redmine_credentials ON user_id = users.id WHERE yandex_id = ?
 	`).get(yandexId)
 
-	if (!row) return null
+	if (!row) {
+		return null
+	}
 
 	const id = Number(row.redmine_user_id)
 
@@ -191,14 +223,18 @@ export function yandexAccount(db: DatabaseSync, yandexId: string) {
 export function readRedmineAccess(db: DatabaseSync, token?: string) {
 	const session = readSession(db, token)
 
-	if (!session) return null
+	if (!session) {
+		return null
+	}
 
 	const row = db.prepare(`
 		SELECT encrypted_data FROM redmine_credentials JOIN users ON users.id = user_id
 		WHERE redmine_user_id = ? AND key_version = ? AND status = 'active'
 	`).get(session.user.id, keyVersion)
 
-	if (!(row?.encrypted_data instanceof Uint8Array)) return null
+	if (!(row?.encrypted_data instanceof Uint8Array)) {
+		return null
+	}
 
 	try {
 		const { apiKey } = unseal<{ apiKey?: string }>(authConfig(), 'credentials:' + session.user.id, row.encrypted_data)

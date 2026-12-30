@@ -43,19 +43,19 @@ export function usePasswordLogin(error: Ref<string>, reference?: string) {
 			} else {
 				const { offerYandex } = await $fetch('/api/auth/login', { method: 'POST', body: values, retry: 0 })
 
-				if (offerYandex) destination = '/login/yandex/first-login' + (issue ? '?issue=' + issue : '')
+				if (offerYandex) {
+					destination = '/login/yandex/first-login' + (issue ? '?issue=' + issue : '')
+				}
 			}
 		} catch (cause) {
-			const status = cause && typeof cause === 'object' && 'statusCode' in cause ? Number(cause.statusCode) : 0
-
-			error.value = messages[status] || 'Не удалось войти. Проверьте соединение и попробуйте ещё раз.'
+			error.value = messages[authErrorStatus(cause)] || 'Не удалось войти. Проверьте соединение и попробуйте ещё раз.'
 			form.value?.querySelector<HTMLInputElement>('input[autocomplete="current-password"]')?.select()
 
 			return
 		}
 
 		password.value = ''
-		clearNuxtData(['auth-session', 'my-issues', 'my-time-today'])
+		clearAuthData()
 
 		await navigateTo(destination, { replace: true })
 	}, async () => {

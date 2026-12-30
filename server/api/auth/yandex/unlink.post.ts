@@ -5,7 +5,7 @@ import { readWebSession } from '../../../auth/sessions'
 import { clearFlow } from '../../../auth/yandexFlow'
 
 export default defineEventHandler(async event => {
-	const options = requireAuthPost(event)
+	const { options } = requireAuthPost(event)
 	const body = await readAuthBody<{ userId?: unknown }>(event)
 	const session = requireProfileSession(event, body?.userId)
 	const db = event.context.db
@@ -24,7 +24,9 @@ export default defineEventHandler(async event => {
 
 		db.exec('COMMIT')
 	} catch (error) {
-		if (db.isTransaction) db.exec('ROLLBACK')
+		if (db.isTransaction) {
+			db.exec('ROLLBACK')
+		}
 
 		throw error
 	}
@@ -33,7 +35,9 @@ export default defineEventHandler(async event => {
 
 	const signedOut = session.method === 'yandex'
 
-	if (signedOut) deleteCookie(event, sessionCookie, options)
+	if (signedOut) {
+		deleteCookie(event, sessionCookie, options)
+	}
 
 	// Локальный отзыв уже зафиксирован. Ограничиваем число одновременных запросов к Redmine.
 	const batchSize = 4
@@ -42,7 +46,9 @@ export default defineEventHandler(async event => {
 		await Promise.allSettled(revoked.slice(i, i + batchSize).map(async row => {
 			const web = readWebSession(session.user.id, row)
 
-			if (web) await logoutRedmine(web.base, web.cookies)
+			if (web) {
+				await logoutRedmine(web.base, web.cookies)
+			}
 		}))
 	}
 

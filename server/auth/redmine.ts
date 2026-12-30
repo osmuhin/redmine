@@ -38,20 +38,31 @@ function webClient(base: URL, jar: CookieJar, timeout: number) {
 
 			for (const cookie of response.headers.getSetCookie()) jar.setCookieSync(cookie, url.href, { ignoreError: true })
 
-			if (response.status === 200) return { url, html: parse(await response.text()) }
+			if (response.status === 200) {
+				return { url, html: parse(await response.text()) }
+			}
 
 			await response.body?.cancel()
 
-			if (response.status === 429) throw new RedmineError(429)
-			if (form && (response.status === 401 || response.status === 403)) throw new RedmineError(response.status)
+			if (response.status === 429) {
+				throw new RedmineError(429)
+			}
+
+			if (form && (response.status === 401 || response.status === 403)) {
+				throw new RedmineError(response.status)
+			}
 
 			const location = response.headers.get('location')
 
-			if (!location || ![301, 302, 303].includes(response.status)) throw new RedmineError()
+			if (!location || ![301, 302, 303].includes(response.status)) {
+				throw new RedmineError()
+			}
 
 			url = new URL(location, url)
 
-			if (url.origin !== base.origin || url.username || url.password || !url.pathname.startsWith(base.pathname)) throw new RedmineError()
+			if (url.origin !== base.origin || url.username || url.password || !url.pathname.startsWith(base.pathname)) {
+				throw new RedmineError()
+			}
 
 			form = undefined
 		}
@@ -63,22 +74,29 @@ function webClient(base: URL, jar: CookieJar, timeout: number) {
 		const url = new URL('users/current.json', base)
 		const headers = new Headers({ Accept: 'application/json' })
 
-		if (basic) headers.set('Authorization', 'Basic ' + Buffer.from(basic.login + ':' + basic.password).toString('base64'))
-		else headers.set('Cookie', jar.getCookieStringSync(url.href))
+		if (basic) {
+			headers.set('Authorization', 'Basic ' + Buffer.from(basic.login + ':' + basic.password).toString('base64'))
+		} else {
+			headers.set('Cookie', jar.getCookieStringSync(url.href))
+		}
 
 		const response = await fetch(url, { headers, signal, redirect: 'manual' })
 
 		if (!response.ok) {
 			await response.body?.cancel()
 
-			if (response.status === 401 && !basic) return null
+			if (response.status === 401 && !basic) {
+				return null
+			}
 
 			throw new RedmineError([401, 403, 429].includes(response.status) ? response.status : 502)
 		}
 
 		const { user } = await response.json()
 
-		if (!Number.isSafeInteger(user?.id) || user.id <= 0) throw new RedmineError()
+		if (!Number.isSafeInteger(user?.id) || user.id <= 0) {
+			throw new RedmineError()
+		}
 
 		// Ответ REST с отказом или отдельной Basic-авторизацией может сбросить рабочую веб-сессию.
 		if (!basic) {
@@ -99,8 +117,13 @@ export async function loginRedmine(base: URL, credentials: Credentials) {
 	const action = new URL(form?.getAttribute('action') || page.url.href, page.url)
 	const token = form?.querySelector('input[name="authenticity_token"]')?.getAttribute('value')
 
-	if (!token || action.href !== new URL('login', base).href || form?.getAttribute('method')?.toLowerCase() !== 'post') throw new RedmineError()
-	if (form.querySelector('input[name="captcha"], input[name="twofa_code"]')) throw new RedmineError(403)
+	if (!token || action.href !== new URL('login', base).href || form?.getAttribute('method')?.toLowerCase() !== 'post') {
+		throw new RedmineError()
+	}
+
+	if (form.querySelector('input[name="captcha"], input[name="twofa_code"]')) {
+		throw new RedmineError(403)
+	}
 
 	const fields = new URLSearchParams({ authenticity_token: token, username: credentials.login, password: credentials.password })
 	const { html, url } = await web.open('login', fields)
@@ -109,7 +132,9 @@ export async function loginRedmine(base: URL, credentials: Credentials) {
 		throw new RedmineError(403)
 	}
 
-	if (html.querySelector('input[name="password"]')) throw new RedmineError(401)
+	if (html.querySelector('input[name="password"]')) {
+		throw new RedmineError(401)
+	}
 
 	const profile = html.querySelector('#loggedas a[href]')?.getAttribute('href')
 	const webId = profile && new URL(profile, base).pathname.match(/\/users\/(\d+)\/?$/)?.[1]
@@ -117,9 +142,17 @@ export async function loginRedmine(base: URL, credentials: Credentials) {
 	let user = await web.current()
 
 	// На старой установке REST может не принимать cookies. Сначала нужен подтверждённый веб-вход.
-	if (!user && webId && !credentials.login.includes(':')) user = await web.current(credentials)
-	if (!user || (webId && Number(webId) !== user.id) || !jar.getCookieStringSync(base.href)) throw new RedmineError()
-	if (user.login && user.login.toLowerCase() !== credentials.login.toLowerCase()) throw new RedmineError()
+	if (!user && webId && !credentials.login.includes(':')) {
+		user = await web.current(credentials)
+	}
+
+	if (!user || (webId && Number(webId) !== user.id) || !jar.getCookieStringSync(base.href)) {
+		throw new RedmineError()
+	}
+
+	if (user.login && user.login.toLowerCase() !== credentials.login.toLowerCase()) {
+		throw new RedmineError()
+	}
 
 	const name = [user.firstname, user.lastname].filter(Boolean).join(' ').trim() || credentials.login
 
@@ -137,5 +170,7 @@ export async function logoutRedmine(base: URL, cookies: SerializedCookieJar) {
 	const token = html.querySelector('form[action$="/logout"] input[name="authenticity_token"]')?.getAttribute('value')
 		|| html.querySelector('meta[name="csrf-token"]')?.getAttribute('content')
 
-	if (token) await web.open('logout', new URLSearchParams({ authenticity_token: token }))
+	if (token) {
+		await web.open('logout', new URLSearchParams({ authenticity_token: token }))
+	}
 }

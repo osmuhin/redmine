@@ -36,18 +36,24 @@
 
 useHead({ title: 'Вход через Яндекс · Нужен аккаунт Redmine' })
 
-if (import.meta.server) useResponseHeader('Cache-Control').value = 'private, no-store'
+if (import.meta.server) {
+	useResponseHeader('Cache-Control').value = 'private, no-store'
+}
 
 const { data: pending } = await useFetch('/api/auth/yandex/pending', { retry: 0 })
 
-if (!pending.value) await navigateTo('/login', { replace: true })
+if (!pending.value) {
+	await navigateTo('/login', { replace: true })
+}
 
 const error = ref('')
 const leaving = ref(false)
 const { form, login, password, loginProps, passwordProps, isSubmitting, submit } = usePasswordLogin(error, pending.value?.reference)
 
 async function cancel() {
-	if (!pending.value) return
+	if (!pending.value) {
+		return
+	}
 
 	const { reference, issue } = pending.value
 

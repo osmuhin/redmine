@@ -1,11 +1,10 @@
-import { sessionCookie } from '../../auth/http'
-import { readSession } from '../../auth/sessions'
+import { getAuthSession } from '../../auth/http'
 import { yandexEnabled } from '../../auth/yandex'
 
 export default defineEventHandler(event => {
 	setResponseHeader(event, 'Cache-Control', 'no-store')
 
-	const session = readSession(event.context.db, getCookie(event, sessionCookie))
+	const session = getAuthSession(event)
 
 	return {
 		user: session?.user ?? null,

@@ -23,12 +23,16 @@ globalThis.fetch = async (input, options) => {
 	if (url === 'https://login.yandex.ru/info?format=json') {
 		const id = new Headers(options.headers).get('authorization')?.match(/^OAuth fixture-token-(\d+)$/)?.[1]
 
-		if (!id) return new Response(null, { status: 401 })
+		if (!id) {
+			return new Response(null, { status: 401 })
+		}
 
 		return Response.json({ client_id: id === '999' ? 'other-app' : 'test-app', login: 'test-user', id })
 	}
 
-	if (url.includes('yandex.ru')) throw new Error('Unexpected Yandex endpoint')
+	if (url.includes('yandex.ru')) {
+		throw new Error('Unexpected Yandex endpoint')
+	}
 
 	return original(input, options)
 }

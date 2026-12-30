@@ -54,7 +54,9 @@ test('upgrading an existing file preserves data and reopening skips applied migr
 	const path = databasePath(t)
 	const first = openDatabase(path, migrations.slice(0, 1))
 
-	if (process.platform !== 'win32') assert.equal(statSync(path).mode & 0o077, 0)
+	if (process.platform !== 'win32') {
+		assert.equal(statSync(path).mode & 0o077, 0)
+	}
 
 	assert.deepEqual(first.applied, [migrations[0].name])
 	first.db.exec('INSERT INTO users (redmine_user_id) VALUES (42)')

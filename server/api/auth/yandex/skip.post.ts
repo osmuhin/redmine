@@ -2,7 +2,7 @@ import { readAuthBody, requireAuthPost, requireProfileSession } from '../../../a
 import { clearFlow } from '../../../auth/yandexFlow'
 
 export default defineEventHandler(async event => {
-	const options = requireAuthPost(event)
+	const { options } = requireAuthPost(event)
 	const body = await readAuthBody<{ userId?: unknown }>(event)
 	const { user } = requireProfileSession(event, body?.userId)
 

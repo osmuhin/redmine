@@ -45,12 +45,29 @@ export async function startFixture(t, { yandex = false } = {}) {
 
 			const id = Number(detail[1])
 
-			if (!as || as === 'another') return res.writeHead(403).end('hidden-field')
-			if (id === 404) return res.writeHead(404).end('hidden-field')
-			if (id === 500) return res.writeHead(302, { location: '/rm/login' }).end()
-			if (id === 501) return res.end(JSON.stringify({ issue: { id: 1842, subject: 'hidden-field' } }))
-			if (id === 502) return res.end(JSON.stringify({ issue: { id, subject: 'Invalid file', attachments: [{ id: 5, filename: '..' }] } }))
-			if (id === 123 || id === 456) return res.end(JSON.stringify({ issue: { id, subject: id === 123 ? 'Child issue' : 'Linked issue' } }))
+			if (!as || as === 'another') {
+				return res.writeHead(403).end('hidden-field')
+			}
+
+			if (id === 404) {
+				return res.writeHead(404).end('hidden-field')
+			}
+
+			if (id === 500) {
+				return res.writeHead(302, { location: '/rm/login' }).end()
+			}
+
+			if (id === 501) {
+				return res.end(JSON.stringify({ issue: { id: 1842, subject: 'hidden-field' } }))
+			}
+
+			if (id === 502) {
+				return res.end(JSON.stringify({ issue: { id, subject: 'Invalid file', attachments: [{ id: 5, filename: '..' }] } }))
+			}
+
+			if (id === 123 || id === 456) {
+				return res.end(JSON.stringify({ issue: { id, subject: id === 123 ? 'Child issue' : 'Linked issue' } }))
+			}
 
 			const issue = {
 				...issues[0], id, subject: id === 1842 ? 'Actual secondary issue' : 'Primary test issue',
@@ -69,9 +86,17 @@ export async function startFixture(t, { yandex = false } = {}) {
 			return res.end(JSON.stringify({ issue }))
 		}
 
-		if (url.pathname === '/rm/projects/12.json') return res.end(JSON.stringify({ project: { id: 12, description: 'Live project' } }))
-		if (url.pathname === '/rm/issue_statuses.json') return res.end(JSON.stringify({ issue_statuses: [{ id: 1, name: 'Новая' }, { id: 2, name: 'В работе' }] }))
-		if (url.pathname === '/rm/attachments/download/5/fixture.txt' && as === 'first') return res.end('test document')
+		if (url.pathname === '/rm/projects/12.json') {
+			return res.end(JSON.stringify({ project: { id: 12, description: 'Live project' } }))
+		}
+
+		if (url.pathname === '/rm/issue_statuses.json') {
+			return res.end(JSON.stringify({ issue_statuses: [{ id: 1, name: 'Новая' }, { id: 2, name: 'В работе' }] }))
+		}
+
+		if (url.pathname === '/rm/attachments/download/5/fixture.txt' && as === 'first') {
+			return res.end('test document')
+		}
 
 		if (url.pathname === '/rm/issues.json' && url.searchParams.has('issue_id')) {
 			return res.end(JSON.stringify({ offset: 0, total_count: 2, issues: [
@@ -83,8 +108,13 @@ export async function startFixture(t, { yandex = false } = {}) {
 		if (url.pathname === '/rm/time_entries.json') {
 			requests.push({ as, params: Object.fromEntries(url.searchParams) })
 
-			if (!as) return res.writeHead(401).end()
-			if (as === 'nohours') return res.writeHead(403).end()
+			if (!as) {
+				return res.writeHead(401).end()
+			}
+
+			if (as === 'nohours') {
+				return res.writeHead(403).end()
+			}
 
 			const offset = Number(url.searchParams.get('offset'))
 			const spent_on = url.searchParams.get('spent_on')
@@ -104,10 +134,21 @@ export async function startFixture(t, { yandex = false } = {}) {
 		if (url.pathname === '/rm/issues.json') {
 			requests.push({ as, params: Object.fromEntries(url.searchParams), cookie: !!cookie })
 
-			if (!as || as === 'revoked') return res.writeHead(401).end()
-			if (as === 'denied') return res.writeHead(403).end()
-			if (as === 'broken') return res.writeHead(503).end('private upstream error')
-			if (as === 'redirected') return res.writeHead(302, { location: '/rm/login' }).end()
+			if (!as || as === 'revoked') {
+				return res.writeHead(401).end()
+			}
+
+			if (as === 'denied') {
+				return res.writeHead(403).end()
+			}
+
+			if (as === 'broken') {
+				return res.writeHead(503).end('private upstream error')
+			}
+
+			if (as === 'redirected') {
+				return res.writeHead(302, { location: '/rm/login' }).end()
+			}
 
 			const offset = Number(url.searchParams.get('offset'))
 			const list = as === 'empty' ? [] : issues
@@ -129,10 +170,21 @@ export async function startFixture(t, { yandex = false } = {}) {
 		if (req.url === '/rm/login' && req.method === 'POST' && ticket === 'guest' && cookie.includes('pref=ru') && body.get('authenticity_token') === 'a&b+=') {
 			await auth.beforeLogin?.()
 
-			if (auth.loginStatus) return res.writeHead(auth.loginStatus).end()
-			if (outdated.has(body.get('username')) || body.get('password') !== ' pass+& ') return res.end(form)
-			if (body.get('username') === 'mfa') return res.end('<input name="twofa_code">')
-			if (body.get('username') === 'redirect') return res.writeHead(307, { location: 'https://other.invalid/login' }).end()
+			if (auth.loginStatus) {
+				return res.writeHead(auth.loginStatus).end()
+			}
+
+			if (outdated.has(body.get('username')) || body.get('password') !== ' pass+& ') {
+				return res.end(form)
+			}
+
+			if (body.get('username') === 'mfa') {
+				return res.end('<input name="twofa_code">')
+			}
+
+			if (body.get('username') === 'redirect') {
+				return res.writeHead(307, { location: 'https://other.invalid/login' }).end()
+			}
 
 			const key = randomBytes(16).toString('hex')
 
@@ -141,10 +193,14 @@ export async function startFixture(t, { yandex = false } = {}) {
 			return res.writeHead(302, { location: '/rm/', 'Set-Cookie': '_redmine_session=' + key + '; HttpOnly; Path=/rm' }).end()
 		}
 
-		if (login && req.url === '/rm/') return res.end(login === 'another' ? account.replace('users/42', 'users/43') : account)
+		if (login && req.url === '/rm/') {
+			return res.end(login === 'another' ? account.replace('users/42', 'users/43') : account)
+		}
 
 		if (login && req.url === '/rm/logout' && req.method === 'POST' && body.get('authenticity_token') === 'sign-out') {
-			if (login === 'offline') return res.writeHead(503).end()
+			if (login === 'offline') {
+				return res.writeHead(503).end()
+			}
 
 			sessions.delete(ticket)
 
@@ -154,12 +210,16 @@ export async function startFixture(t, { yandex = false } = {}) {
 		if (req.url === '/rm/users/current.json') {
 			const basic = 'Basic ' + Buffer.from('basic: pass+& ').toString('base64')
 
-			if (req.headers.authorization === basic && auth.basicStatus) return res.writeHead(auth.basicStatus).end()
+			if (req.headers.authorization === basic && auth.basicStatus) {
+				return res.writeHead(auth.basicStatus).end()
+			}
 
 			if (req.headers.authorization === basic || (login && login !== 'basic')) {
 				const user = { id: login === 'mismatch' ? 77 : login === 'another' ? 43 : 42, login: login ?? 'basic', firstname: 'Test', lastname: 'User', api_key: login === 'webonly' ? undefined : 'fixture-' + (login ?? 'basic') }
 
-				if (auth.apiKey) user.api_key = auth.apiKey
+				if (auth.apiKey) {
+					user.api_key = auth.apiKey
+				}
 
 				return res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ user }))
 			}
@@ -192,7 +252,9 @@ export async function startFixture(t, { yandex = false } = {}) {
 	})
 
 	t.after(async () => {
-		if (app.exitCode === null && app.kill()) await once(app, 'exit')
+		if (app.exitCode === null && app.kill()) {
+			await once(app, 'exit')
+		}
 
 		rmSync(dir, { recursive: true, force: true })
 	})
@@ -200,7 +262,9 @@ export async function startFixture(t, { yandex = false } = {}) {
 	for await (const line of createInterface({ input: app.stdout })) {
 		const url = line.match(/Listening on (http:\/\/127\.0\.0\.1:\d+)/)?.[1]
 
-		if (url) return { url, database, sessions, requests, outdated, auth }
+		if (url) {
+			return { url, database, sessions, requests, outdated, auth }
+		}
 	}
 
 	throw new Error('Сначала выполни pnpm build')

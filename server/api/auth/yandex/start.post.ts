@@ -1,24 +1,32 @@
-import { randomBytes } from 'node:crypto'
 import { issueNumber } from '#shared/auth'
-import { limitLogins, readAuthBody, requireAuthPost, requireProfileSession } from '../../../auth/http'
+import { getAuthSession, limitLogins, readAuthBody, requireAuthPost, requireProfileSession } from '../../../auth/http'
 import { startAuthorization } from '../../../auth/yandex'
-import { saveFlow, sessionBinding } from '../../../auth/yandexFlow'
+import { saveFlow } from '../../../auth/yandexFlow'
 
 export default defineEventHandler(async event => {
-	requireAuthPost(event)
+	const { origin: appUrl, options } = requireAuthPost(event)
+
 	limitLogins(event)
 
 	const body = await readAuthBody<{ mode?: unknown; issue?: unknown; userId?: unknown }>(event)
 	const mode = body?.mode
 
-	if (mode !== 'login' && mode !== 'link') throw createError({ statusCode: 400 })
-	if (mode === 'link' && requireProfileSession(event, body.userId).linked) throw createError({ statusCode: 409 })
+	if (mode !== 'login' && mode !== 'link') {
+		throw createError({ statusCode: 400 })
+	}
 
-	const origin = new URL(getRequestHeader(event, 'origin')!)
-	const state = randomBytes(32).toString('base64url')
-	const { url, verifier } = startAuthorization(origin, state)
+	const session = mode === 'link' ? requireProfileSession(event, body.userId) : getAuthSession(event)
 
-	saveFlow(event, { mode, verifier, origin: origin.origin, issue: issueNumber(body.issue), session: sessionBinding(event) }, state)
+	if (mode === 'link' && session?.linked) {
+		throw createError({ statusCode: 409 })
+	}
+
+	const { url, state, verifier } = startAuthorization(appUrl)
+
+	saveFlow(event, options, {
+		mode, state, verifier,
+		origin: appUrl.origin, issue: issueNumber(body.issue), session: session?.binding ?? null
+	})
 
 	return { url }
 })

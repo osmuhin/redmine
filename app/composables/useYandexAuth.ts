@@ -14,7 +14,9 @@ export function useYandexAuth() {
 	const busy = ref(false)
 
 	async function start(mode: 'login' | 'link', userId?: number) {
-		if (busy.value) return
+		if (busy.value) {
+			return
+		}
 
 		busy.value = true
 		error.value = ''
@@ -26,14 +28,21 @@ export function useYandexAuth() {
 
 			window.location.assign(url)
 		} catch (cause) {
-			const status = cause && typeof cause === 'object' && 'statusCode' in cause ? Number(cause.statusCode) : 0
+			const status = authErrorStatus(cause)
 
-			if (status === 401) return navigateTo('/login', { replace: true })
+			if (status === 401) {
+				return navigateTo('/login', { replace: true })
+			}
 
-			if (status === 503) error.value = 'Вход через Яндекс ещё не настроен.'
-			else if (status === 409) error.value = 'Настройки входа изменились. Обновите страницу.'
-			else if (status === 429) error.value = messages.limited
-			else error.value = messages.failed
+			if (status === 503) {
+				error.value = 'Вход через Яндекс ещё не настроен.'
+			} else if (status === 409) {
+				error.value = 'Настройки входа изменились. Обновите страницу.'
+			} else if (status === 429) {
+				error.value = messages.limited
+			} else {
+				error.value = messages.failed
+			}
 		} finally {
 			busy.value = false
 		}

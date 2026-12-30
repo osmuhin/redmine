@@ -35,7 +35,9 @@ export async function signIn(event: H3Event, options: ReturnType<typeof cookieOp
 	setCookie(event, sessionCookie, session.token, { ...options, maxAge: sessionLifetime })
 	clearFlow(event, options)
 
-	if (oldSession) await logoutRedmine(oldSession.base, oldSession.cookies).catch(() => {})
+	if (oldSession) {
+		await logoutRedmine(oldSession.base, oldSession.cookies).catch(() => {})
+	}
 
 	return { user: login.user, offerYandex: session.offerYandex }
 }

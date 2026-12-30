@@ -39,15 +39,20 @@ import { issueNumber, taskDestination } from '#shared/auth'
 definePageMeta({ alias: '/profile/sign-in' })
 useHead({ title: 'Способы входа · Яндекс ID' })
 
-if (import.meta.server) useResponseHeader('Cache-Control').value = 'private, no-store'
+if (import.meta.server) {
+	useResponseHeader('Cache-Control').value = 'private, no-store'
+}
 
 const route = useRoute()
 const { start, busy, error } = useYandexAuth()
 const destination = taskDestination(issueNumber(route.query.issue))
 const { data: session } = await useFetch('/api/auth/session', { key: 'yandex-session', retry: 0 })
 
-if (!session.value?.user) await navigateTo('/login', { replace: true })
-else if (!session.value.yandex) await navigateTo(destination, { replace: true })
+if (!session.value?.user) {
+	await navigateTo('/login', { replace: true })
+} else if (!session.value.yandex) {
+	await navigateTo(destination, { replace: true })
+}
 
 const userId = session.value?.user?.id
 const linked = session.value?.yandex?.linked
@@ -55,24 +60,35 @@ const prompt = !linked && route.path === '/login/yandex/first-login'
 const saving = ref(false)
 
 async function finish() {
-	if (saving.value) return
+	if (saving.value) {
+		return
+	}
 
 	saving.value = true
 	error.value = ''
 
 	try {
 		const options = { method: 'POST' as const, body: { userId }, retry: 0 }
-		let signedOut = false
 
-		if (linked) signedOut = (await $fetch('/api/auth/yandex/unlink', options)).signedOut
-		else await $fetch('/api/auth/yandex/skip', options)
+		if (linked) {
+			const { signedOut } = await $fetch('/api/auth/yandex/unlink', options)
 
-		clearNuxtData(['auth-session', 'my-issues', 'my-time-today'])
-		await navigateTo(signedOut ? '/login' : destination, { replace: true })
+			clearAuthData()
+
+			if (signedOut) {
+				return navigateTo('/login', { replace: true })
+			}
+		} else {
+			await $fetch('/api/auth/yandex/skip', options)
+		}
+
+		await navigateTo(destination, { replace: true })
 	} catch (cause) {
-		const status = cause && typeof cause === 'object' && 'statusCode' in cause ? cause.statusCode : undefined
+		const status = authErrorStatus(cause)
 
-		if (status === 401) return navigateTo('/login', { replace: true })
+		if (status === 401) {
+			return navigateTo('/login', { replace: true })
+		}
 
 		error.value = status === 409 ? 'Настройки входа изменились. Обновите страницу.' : 'Не удалось сохранить выбор. Попробуйте ещё раз.'
 	} finally {

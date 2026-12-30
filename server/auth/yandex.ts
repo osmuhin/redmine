@@ -3,7 +3,7 @@ import { isLocalHttp, tokenHash } from './sessions'
 
 export const yandexEnabled = () => !!(process.env.YANDEX_CLIENT_ID && process.env.YANDEX_CLIENT_SECRET)
 
-export function startAuthorization(origin: URL, state: string) {
+export function startAuthorization(origin: URL) {
 	const redirect = origin.origin + '/api/auth/yandex/callback'
 	const registered = process.env.YANDEX_REDIRECT_URI
 
@@ -11,6 +11,7 @@ export function startAuthorization(origin: URL, state: string) {
 		throw createError({ statusCode: 503 })
 	}
 
+	const state = randomBytes(32).toString('base64url')
 	const verifier = randomBytes(32).toString('base64url')
 
 	const query = new URLSearchParams({
@@ -24,7 +25,7 @@ export function startAuthorization(origin: URL, state: string) {
 		code_challenge_method: 'S256'
 	})
 
-	return { url: 'https://oauth.yandex.ru/authorize?' + query, verifier }
+	return { url: 'https://oauth.yandex.ru/authorize?' + query, state, verifier }
 }
 
 // Код и токен нужны только для этой пары запросов. Ошибки провайдера не пересылаем клиенту.
@@ -40,11 +41,15 @@ export async function yandexProfile(code: string, verifier: string) {
 		signal
 	})
 
-	if (!response.ok) throw new Error('Yandex token exchange failed')
+	if (!response.ok) {
+		throw new Error('Yandex token exchange failed')
+	}
 
 	const { access_token: token } = await response.json()
 
-	if (!token || typeof token !== 'string') throw new Error('Missing Yandex token')
+	if (!token || typeof token !== 'string') {
+		throw new Error('Missing Yandex token')
+	}
 
 	const profile = await fetch('https://login.yandex.ru/info?format=json', {
 		headers: { Authorization: 'OAuth ' + token },
@@ -52,11 +57,15 @@ export async function yandexProfile(code: string, verifier: string) {
 		signal
 	})
 
-	if (!profile.ok) throw new Error('Yandex profile request failed')
+	if (!profile.ok) {
+		throw new Error('Yandex profile request failed')
+	}
 
 	const { id, client_id: clientId, login } = await profile.json()
 
-	if (clientId !== process.env.YANDEX_CLIENT_ID || typeof id !== 'string' || !id.trim()) throw new Error('Invalid Yandex profile')
+	if (clientId !== process.env.YANDEX_CLIENT_ID || typeof id !== 'string' || !id.trim()) {
+		throw new Error('Invalid Yandex profile')
+	}
 
 	return { yandexId: id, login: typeof login === 'string' ? login : '' }
 }

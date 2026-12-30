@@ -8,19 +8,21 @@ export function cookieOptions(url: URL) {
 	return { path: '/', httpOnly: true, secure: !isLocalHttp(url), sameSite: 'lax' as const }
 }
 
-export function requireSession(event: H3Event) {
-	const session = readSession(event.context.db, getCookie(event, sessionCookie))
-
-	if (!session) throw createError({ statusCode: 401 })
-
-	return session
+export function getAuthSession(event: H3Event) {
+	return readSession(event.context.db, getCookie(event, sessionCookie))
 }
 
 // Cookie общая для вкладок. Форма могла открыться до смены пользователя.
 export function requireProfileSession(event: H3Event, userId: unknown) {
-	const session = requireSession(event)
+	const session = getAuthSession(event)
 
-	if (session.user.id !== userId) throw createError({ statusCode: 409 })
+	if (!session) {
+		throw createError({ statusCode: 401 })
+	}
+
+	if (session.user.id !== userId) {
+		throw createError({ statusCode: 409 })
+	}
 
 	return session
 }
@@ -31,21 +33,33 @@ export function requireAuthPost(event: H3Event) {
 	const origin = getRequestHeader(event, 'origin')
 	const site = getRequestHeader(event, 'sec-fetch-site')
 
-	if (!origin || !URL.canParse(origin) || (site && site !== 'same-origin')) throw createError({ statusCode: 403 })
+	if (!origin || !URL.canParse(origin) || (site && site !== 'same-origin')) {
+		throw createError({ statusCode: 403 })
+	}
 
 	const url = new URL(origin)
 
-	if (url.host !== getRequestHost(event) || (url.protocol !== 'https:' && !isLocalHttp(url))) throw createError({ statusCode: 403 })
-	if (getRequestHeader(event, 'content-type')?.split(';')[0]?.trim() !== 'application/json') throw createError({ statusCode: 415 })
+	if (url.host !== getRequestHost(event) || (url.protocol !== 'https:' && !isLocalHttp(url))) {
+		throw createError({ statusCode: 403 })
+	}
 
-	return cookieOptions(url)
+	if (getRequestHeader(event, 'content-type')?.split(';')[0]?.trim() !== 'application/json') {
+		throw createError({ statusCode: 415 })
+	}
+
+	return { origin: url, options: cookieOptions(url) }
 }
 
 export function readAuthBody<T>(event: H3Event) {
 	const length = Number(getRequestHeader(event, 'content-length'))
 
-	if (!Number.isSafeInteger(length) || length < 1) throw createError({ statusCode: 400 })
-	if (length > 16384) throw createError({ statusCode: 413 })
+	if (!Number.isSafeInteger(length) || length < 1) {
+		throw createError({ statusCode: 400 })
+	}
+
+	if (length > 16384) {
+		throw createError({ statusCode: 413 })
+	}
 
 	return readBody<T>(event, { strict: true })
 }
@@ -53,12 +67,16 @@ export function readAuthBody<T>(event: H3Event) {
 export async function readCredentials(event: H3Event) {
 	const body = await readAuthBody<Partial<Credentials> & { reference?: unknown }>(event)
 
-	if (typeof body?.login !== 'string' || typeof body.password !== 'string') throw createError({ statusCode: 400 })
+	if (typeof body?.login !== 'string' || typeof body.password !== 'string') {
+		throw createError({ statusCode: 400 })
+	}
 
 	const login = body.login.trim()
 	const password = body.password
 
-	if (!login || login.length > 255 || !password || password.length > 4096) throw createError({ statusCode: 400 })
+	if (!login || login.length > 255 || !password || password.length > 4096) {
+		throw createError({ statusCode: 400 })
+	}
 
 	return { credentials: { login, password }, reference: body.reference }
 }
@@ -70,7 +88,9 @@ export function limitLogins(event: H3Event, login?: string) {
 	const now = Date.now()
 
 	for (const [key, value] of attempts) {
-		if (value.until <= now) attempts.delete(key)
+		if (value.until <= now) {
+			attempts.delete(key)
+		}
 	}
 
 	function check(key: string, limit: number) {
@@ -87,5 +107,7 @@ export function limitLogins(event: H3Event, login?: string) {
 
 	check('ip:' + getRequestIP(event), 60)
 
-	if (login) check('login:' + login.toLowerCase(), 6)
+	if (login) {
+		check('login:' + login.toLowerCase(), 6)
+	}
 }

@@ -73,26 +73,49 @@ async function setup(t) {
 	return { db, post, get, session, start, outdated, auth, sessions, linked }
 }
 
-test('OAuth requires a browser-bound single-use state, PKCE and a matching client', async t => {
-	const { start, post, get, db } = await setup(t)
+test('OAuth requires a valid origin, an authenticated profile for linking and a pending form for confirmation', async t => {
+	const { post, get } = await setup(t)
 
 	assert.equal((await post('yandex/start', { mode: 'link' })).status, 401)
 	assert.equal((await post('yandex/start', { mode: 'login' }, '', 'https://other.invalid')).status, 403)
 	assert.equal((await get('/login/yandex/link-account')).headers.get('location'), '/login')
+})
 
-	const finish = await start()
+test('OAuth start and cancellation enforce the same request size limit', async t => {
+	const { post } = await setup(t)
+	const oversized = 'x'.repeat(16384)
 
-	for (const res of [await finish('101', ''), await finish('101', undefined, '', 'bad'), await finish('999'), await finish('101')]) {
-		assert.match(res.headers.get('location'), /^\/login\?/)
-		assert.doesNotMatch(res.headers.get('location'), /link-account|test-secret|fixture-token|code=/)
-		assert.equal(cookie(res), undefined)
-	}
+	assert.equal((await post('yandex/start', { mode: 'login', issue: oversized })).status, 413)
+	assert.equal((await post('yandex/cancel', { reference: oversized })).status, 413)
+})
 
+test('OAuth rejects a missing browser cookie, a wrong state and an expired request', async t => {
+	const { start, db } = await setup(t)
+	const noCookie = await start()
+	const wrongState = await start()
 	const expired = await start()
 
+	assert.equal((await noCookie('101', '')).headers.get('location'), '/login?yandex=expired')
+	assert.equal((await wrongState('101', undefined, '', 'bad')).headers.get('location'), '/login?yandex=expired')
+
 	db.exec('UPDATE yandex_flows SET expires_at = 1')
-	assert.match((await expired('101')).headers.get('location'), /^\/login\?/)
+	assert.equal((await expired('101')).headers.get('location'), '/login?yandex=expired')
 	assert.equal(db.prepare('SELECT count(*) AS n FROM users').get().n, 0)
+})
+
+test('a profile for another OAuth client is rejected and its state cannot be reused', async t => {
+	const { start } = await setup(t)
+	const finish = await start()
+	const rejected = await finish('999')
+
+	assert.equal(rejected.headers.get('location'), '/login?yandex=failed&issue=123')
+	assert.equal(cookie(rejected), undefined)
+	assert.equal(cookie(rejected, 'yandex_flow'), undefined)
+
+	const replay = await finish('101')
+
+	assert.equal(replay.headers.get('location'), '/login?yandex=expired')
+	assert.equal(cookie(replay), undefined)
 })
 
 test('password login, skip, authenticated link, automatic login and revocation', async t => {
@@ -203,7 +226,9 @@ test('two devices can use the same saved credentials concurrently', { timeout: 1
 	let waiting = 0
 
 	auth.beforeLogin = () => {
-		if (++waiting === 2) ready.resolve()
+		if (++waiting === 2) {
+			ready.resolve()
+		}
 
 		return ready.promise
 	}

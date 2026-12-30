@@ -30,15 +30,19 @@ const items = computed(() => {
 })
 
 async function select({ id }: { id: string }) {
-	if (pending.value) return
+	if (pending.value) {
+		return
+	}
 
-	if (id === 'methods') return navigateTo({ path: '/profile/sign-in', query: { issue: route.params.id } })
+	if (id === 'methods') {
+		return navigateTo({ path: '/profile/sign-in', query: { issue: route.params.id } })
+	}
 
 	pending.value = true
 
 	try {
 		await $fetch('/api/auth/logout', { method: 'POST', body: {}, retry: 0 })
-		clearNuxtData(['auth-session', 'my-issues', 'my-time-today'])
+		clearAuthData()
 		await navigateTo('/login', { replace: true })
 	} catch {
 		toast.add({ status: 'error', title: 'Не удалось выйти', description: 'Проверьте соединение и повторите попытку.' })
