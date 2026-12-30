@@ -37,6 +37,12 @@ export function requireRecentPassword(event: H3Event, userId: unknown) {
 	return session
 }
 
+/**
+ * Проверяет источник запроса к авторизации и требует JSON. HTTP разрешён только для локального адреса.
+ *
+ * @returns Проверенный источник и параметры установки или удаления сессионной cookie с учётом протокола.
+ * @throws Ошибку 403 при несовпадении источника и 415 при неподдерживаемом типе содержимого.
+ */
 export function requireAuthPost(event: H3Event) {
 	setResponseHeader(event, 'Cache-Control', 'no-store')
 
@@ -74,6 +80,7 @@ export function readAuthBody<T>(event: H3Event) {
 	return readBody<T>(event, { strict: true })
 }
 
+/** Проверяет длину полей, убирает пробелы по краям логина и сохраняет пароль в исходном виде. */
 export async function readCredentials(event: H3Event) {
 	const body = await readAuthBody<Partial<Credentials> & { reference?: unknown }>(event)
 
@@ -94,6 +101,10 @@ export async function readCredentials(event: H3Event) {
 // Лимит на процесс. Не доверяем произвольному X-Forwarded-For.
 const attempts = new Map<string, { until: number; count: number }>()
 
+/**
+ * Ограничивает попытки входа в пределах процесса за минуту до 60 на IP и 6 на логин.
+ * Перед проверкой удаляет истёкшие счётчики. Регистр букв в логине не учитывается.
+ */
 export function limitLogins(event: H3Event, login?: string) {
 	const now = Date.now()
 
@@ -103,6 +114,7 @@ export function limitLogins(event: H3Event, login?: string) {
 		}
 	}
 
+	/** Увеличивает счётчик попыток или прерывает вход с HTTP 429 и заголовком `Retry-After`. */
 	function check(key: string, limit: number) {
 		const entry = attempts.get(key) ?? { until: now + 60000, count: 0 }
 

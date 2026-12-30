@@ -1,6 +1,7 @@
-import { getAuthSession } from '../../auth/http'
-import { yandexEnabled } from '../../auth/yandex'
+import { getAuthSession } from '#server/auth/http'
+import { yandexEnabled } from '#server/auth/yandex'
 
+/** Возвращает профиль из локальной сессии или `user: null` для гостя. Повторный вход в Redmine не выполняется. */
 export default defineEventHandler(event => {
 	setResponseHeader(event, 'Cache-Control', 'no-store')
 

@@ -1,6 +1,6 @@
-import { readAuthBody, requireAuthPost, requireProfileSession } from '../../auth/http'
-import { redmineLogin } from '../../auth/sessions'
-import { signIn } from '../../auth/signIn'
+import { readAuthBody, requireAuthPost, requireProfileSession } from '#server/auth/http'
+import { redmineLogin } from '#server/auth/sessions'
+import { signIn } from '#server/auth/signIn'
 
 export default defineEventHandler(async event => {
 	const { options } = requireAuthPost(event)

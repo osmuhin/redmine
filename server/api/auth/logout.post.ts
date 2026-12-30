@@ -1,8 +1,12 @@
-import { requireAuthPost, sessionCookie } from '../../auth/http'
-import { logoutRedmine } from '../../auth/redmine'
-import { readSession, revokeSession } from '../../auth/sessions'
-import { clearFlow } from '../../auth/yandexFlow'
+import { requireAuthPost, sessionCookie } from '#server/auth/http'
+import { logoutRedmine } from '#server/auth/redmine'
+import { readSession, revokeSession } from '#server/auth/sessions'
+import { clearFlow } from '#server/auth/yandexFlow'
 
+/**
+ * Отзывает локальную сессию и удаляет cookie браузера до обращения к Redmine.
+ * Завершает запрос с кодом 204, даже если закрыть веб-сессию Redmine не удалось.
+ */
 export default defineEventHandler(async event => {
 	const { options } = requireAuthPost(event)
 	const token = getCookie(event, sessionCookie)

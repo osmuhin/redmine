@@ -1,6 +1,6 @@
 import type { H3Event } from 'h3'
 import { limitLogins, sessionCookie, type cookieOptions } from './http'
-import { loginRedmine, logoutRedmine, RedmineError } from './redmine'
+import { loginRedmine, logoutRedmine, RedmineAuthError } from './redmine'
 import { authConfig, createSession, readSession, sessionLifetime, type StoredCredentials, type SignInGrant } from './sessions'
 import { clearFlow } from './yandexFlow'
 
@@ -18,7 +18,7 @@ export async function signIn(event: H3Event, options: ReturnType<typeof cookieOp
 	const db = event.context.db
 
 	const login = await loginRedmine(config.base, credentials).catch(error => {
-		throw createError({ statusCode: error instanceof RedmineError ? error.status : 502 })
+		throw createError({ statusCode: error instanceof RedmineAuthError ? error.status : 502 })
 	})
 
 	const previous = getCookie(event, sessionCookie)

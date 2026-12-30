@@ -87,7 +87,9 @@
 import { task1842 } from '~/data/tasks'
 
 definePageMeta({
+	/** Использует путь как ключ страницы, чтобы при переходе к другой задаче создать карточку заново. */
 	key: route => route.path,
+	/** Допускает в маршруте только положительный целочисленный ID без ведущих нулей и потери точности. */
 	validate: route => /^[1-9]\d*$/.test(String(route.params.id)) && Number.isSafeInteger(Number(route.params.id))
 })
 
@@ -104,7 +106,9 @@ const request = useFetch(`/api/issues/${id}`, { server: false, immediate: false,
 watch(userId, user => {
 	request.clear()
 
-	if (user) request.execute()
+	if (user) {
+		request.execute()
+	}
 }, { immediate: true })
 
 const issue = computed(() => userId.value && request.status.value === 'success' ? request.data.value ?? undefined : undefined)
@@ -113,15 +117,26 @@ const error = computed(() => session.error.value ?? request.error.value)
 const needsLogin = computed(() => (guest.value && !demo.value) || error.value?.statusCode === 401)
 
 const message = computed(() => {
-	if (needsLogin.value) return 'Войдите в Redmine, чтобы открыть задачу.'
-	if (error.value?.statusCode === 403) return 'Нет доступа к этой задаче.'
-	if (error.value?.statusCode === 404) return 'Задача не найдена или недоступна.'
+	if (needsLogin.value) {
+		return 'Войдите в Redmine, чтобы открыть задачу.'
+	}
+
+	if (error.value?.statusCode === 403) {
+		return 'Нет доступа к этой задаче.'
+	}
+
+	if (error.value?.statusCode === 404) {
+		return 'Задача не найдена или недоступна.'
+	}
 
 	return 'Не удалось загрузить задачу из Redmine.'
 })
 
+/** Повторяет проверку сессии, если она завершилась ошибкой. В остальных случаях заново запрашивает карточку. */
 function retry() {
-	if (session.error.value) return session.refresh()
+	if (session.error.value) {
+		return session.refresh()
+	}
 
 	return request.refresh()
 }

@@ -336,6 +336,24 @@ test('two devices can use the same saved credentials concurrently', { timeout: 1
 	}
 })
 
+test('Redmine cookie rotation preserves the password confirmation state of a Yandex session', async t => {
+	const { linked, start, post, get, session } = await setup(t)
+
+	await linked('webonly')
+
+	const finish = await start()
+	const token = cookie(await finish('101'))
+
+	assert.equal((await get('/api/issues?scope=mine', token)).status, 200)
+	assert.equal((await session(token)).yandex.needsPassword, true)
+
+	const renewed = cookie(await post('reauth', { userId: 42, password }, token))
+
+	assert.equal((await get('/api/issues?scope=mine', renewed)).status, 200)
+	assert.equal((await session(renewed)).yandex.needsPassword, false)
+	assert.deepEqual(await (await post('yandex/unlink', { userId: 42 }, renewed)).json(), { signedOut: true })
+})
+
 test('automatic login replaces a rotated Redmine API key', async t => {
 	const { linked, start, auth, get } = await setup(t)
 

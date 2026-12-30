@@ -6,6 +6,10 @@ export const sessionLifetime = 7 * 24 * 60 * 60
 const passwordConfirmationLifetime = 15 * 60
 const keyVersion = 1
 
+/**
+ * Читает базовый адрес Redmine и 32-байтовый ключ шифрования из окружения.
+ * Добавляет завершающий слеш к пути и проверяет протокол и отсутствие реквизитов в URL.
+ */
 export function authConfig() {
 	const base = new URL(process.env.REDMINE_URL || '')
 	const key = Buffer.from(process.env.AUTH_ENCRYPTION_KEY || '', 'base64')
@@ -25,16 +29,24 @@ export function authConfig() {
 	return { base, key }
 }
 
+/** Разрешает локальную разработку по HTTP на `localhost` и адресах обратной связи IPv4 и IPv6. */
 export function isLocalHttp(url: URL) {
 	return url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
 }
 
 type Config = ReturnType<typeof authConfig>
 
+/** Вычисляет SHA-256 токена для поиска сессии в SQLite без сохранения исходной cookie. */
 export function tokenHash(token: string) {
 	return createHash('sha256').update(token).digest()
 }
 
+/**
+ * Шифрует JSON через AES-256-GCM со случайным одноразовым значением для каждой записи.
+ *
+ * @param scope - Контекст записи, который вместе с адресом Redmine участвует в проверке подлинности.
+ * @returns Буфер из 12 байт одноразового значения, 16 байт тега и зашифрованных данных.
+ */
 export function seal(config: Config, scope: string, value: unknown) {
 	const nonce = randomBytes(12)
 	const cipher = createCipheriv('aes-256-gcm', config.key, nonce)
@@ -46,6 +58,11 @@ export function seal(config: Config, scope: string, value: unknown) {
 	return Buffer.concat([nonce, cipher.getAuthTag(), encrypted])
 }
 
+/**
+ * Разбирает буфер из `seal`, проверяет тег для текущего адреса Redmine и контекста записи, затем читает JSON.
+ *
+ * @throws Ошибку при несовпадении ключа или контекста, повреждении буфера либо некорректном JSON.
+ */
 export function unseal<T>(config: Config, scope: string, data: Uint8Array): T {
 	const cipher = createDecipheriv('aes-256-gcm', config.key, data.subarray(0, 12))
 
@@ -123,6 +140,15 @@ function confirmGrant(db: DatabaseSync, id: number, grant: SignInGrant) {
 
 export type StoredCredentials = Credentials & { apiKey?: string }
 
+/**
+ * В одной транзакции обновляет зашифрованные реквизиты пользователя и создаёт сессию устройства.
+ * Удаляет истёкшие записи и отзывает переданный предыдущий токен. У других устройств остаются свои cookies.
+ *
+ * @param login - Результат успешного входа в Redmine с подтверждённым ID.
+ * @param previous - Старый токен обёртки из браузера, если он есть.
+ * @param grant - Данные для повторной проверки привязки или сессии после запроса в Redmine.
+ * @returns Новый токен для HttpOnly cookie и признак предложения привязать Яндекс ID.
+ */
 export function createSession(db: DatabaseSync, config: Config, credentials: StoredCredentials, login: Awaited<ReturnType<typeof loginRedmine>>, previous?: string, grant?: SignInGrant) {
 	const token = randomBytes(32).toString('base64url')
 	const hash = tokenHash(token)
@@ -182,22 +208,47 @@ export function createSession(db: DatabaseSync, config: Config, credentials: Sto
 	}
 }
 
-export function readWebSession(id: number, row: Record<string, SQLOutputValue>) {
+export function readWebSession(db: DatabaseSync, id: number, row: Record<string, SQLOutputValue>) {
 	if (row.key_version !== keyVersion || !(row.token_hash instanceof Uint8Array) || !(row.encrypted_cookies instanceof Uint8Array)) {
 		return null
 	}
 
 	try {
 		const config = authConfig()
-		const binding = Buffer.from(row.token_hash).toString('hex')
-		const { name, cookies, passwordConfirmed } = unseal<WebSession & { passwordConfirmed?: boolean }>(config, 'session:' + id + ':' + binding, row.encrypted_cookies)
+		const hash = row.token_hash
+		const binding = Buffer.from(hash).toString('hex')
+		const scope = 'session:' + id + ':' + binding
+		let previous = row.encrypted_cookies
+		const { name, cookies, passwordConfirmed } = unseal<WebSession & { passwordConfirmed?: boolean }>(config, scope, previous)
 
-		return { user: { id, name }, cookies, base: config.base, binding, passwordConfirmed }
+		/**
+		 * Заменяет cookies только у этой действующей сессии и только для прочитанной версии.
+		 * Поздний ответ не перезапишет обновление другого запроса и не восстановит отозванный токен.
+		 */
+		function saveCookies(updated: WebSession['cookies']) {
+			const encrypted = seal(config, scope, { name, cookies: updated, passwordConfirmed })
+
+			const result = db.prepare(`
+				UPDATE sessions SET encrypted_cookies = ?
+				WHERE token_hash = ? AND encrypted_cookies = ? AND key_version = ? AND expires_at > unixepoch()
+			`).run(encrypted, hash, previous, keyVersion)
+
+			if (result.changes === 1) {
+				previous = encrypted
+			}
+		}
+
+		return { user: { id, name }, cookies, base: config.base, binding, passwordConfirmed, saveCookies }
 	} catch {
 		return null
 	}
 }
 
+/**
+ * Находит действующую сессию по хешу токена и расшифровывает её данные локально.
+ *
+ * @returns Профиль, cookies и адрес Redmine либо `null`, если сессия отсутствует, истекла или не прошла проверку.
+ */
 export function readSession(db: DatabaseSync, token?: string) {
 	if (!token || !/^[\w-]{43}$/.test(token)) {
 		return null
@@ -214,7 +265,7 @@ export function readSession(db: DatabaseSync, token?: string) {
 		return null
 	}
 
-	const session = readWebSession(Number(row.redmine_user_id), row)
+	const session = readWebSession(db, Number(row.redmine_user_id), row)
 
 	if (!session || (row.method !== 'redmine' && row.method !== 'yandex')) {
 		return null
@@ -260,6 +311,11 @@ export function yandexAccount(db: DatabaseSync, yandexId: string) {
 	return { id }
 }
 
+/**
+ * Объединяет cookies текущего устройства с персональным API-ключом из активных реквизитов пользователя.
+ *
+ * @returns Данные для серверного клиента либо `null` при недействительной сессии или недоступных реквизитах.
+ */
 export function readRedmineAccess(db: DatabaseSync, token?: string) {
 	const session = readSession(db, token)
 
@@ -279,12 +335,13 @@ export function readRedmineAccess(db: DatabaseSync, token?: string) {
 	try {
 		const { apiKey } = unseal<{ apiKey?: string }>(authConfig(), 'credentials:' + session.user.id, row.encrypted_data)
 
-		return { base: session.base, cookies: session.cookies, apiKey, userId: session.user.id }
+		return { base: session.base, cookies: session.cookies, saveCookies: session.saveCookies, apiKey, userId: session.user.id }
 	} catch {
 		return null
 	}
 }
 
+/** Удаляет по хешу токена одну локальную сессию, сохраняя реквизиты и остальные входы пользователя. */
 export function revokeSession(db: DatabaseSync, token: string) {
 	db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(tokenHash(token))
 }

@@ -6,6 +6,12 @@ import { migrations } from './migrations.ts'
 
 type Migration = { name: string; sql: string }
 
+/**
+ * Сверяет имена и контрольные суммы применённых миграций, затем выполняет оставшиеся шаги по порядку.
+ * Проверка и запись идут в одной транзакции с блокировкой записи. При ошибке изменения откатываются.
+ *
+ * @returns Имена миграций, применённых за этот запуск.
+ */
 function migrate(db: DatabaseSync, steps: readonly Migration[]) {
 	// Два процесса, стартовавшие одновременно, должны сверять историю по очереди.
 	db.exec('BEGIN IMMEDIATE')
@@ -46,16 +52,20 @@ function migrate(db: DatabaseSync, steps: readonly Migration[]) {
 
 		return applied
 	} catch (error) {
-		if (db.isTransaction) db.exec('ROLLBACK')
+		if (db.isTransaction) {
+			db.exec('ROLLBACK')
+		}
 
 		throw error
 	}
 }
 
+/** Считает SHA-256 исходного SQL, чтобы при следующем запуске обнаружить правку применённой миграции. */
 function checksum(sql: string) {
 	return createHash('sha256').update(sql).digest('hex')
 }
 
+/** Включает журнал WAL и при блокировке `SQLITE_BUSY` допускает ещё три попытки с паузой 25 мс. */
 function enableWal(db: DatabaseSync) {
 	// При одновременном создании файла смена режима может вернуть SQLITE_BUSY без ожидания timeout.
 	const SQLITE_BUSY = 5
@@ -66,13 +76,23 @@ function enableWal(db: DatabaseSync) {
 
 			return
 		} catch (error) {
-			if (attempt >= 3 || !(error instanceof Error) || !('errcode' in error) || error.errcode !== SQLITE_BUSY) throw error
+			if (attempt >= 3 || !(error instanceof Error) || !('errcode' in error) || error.errcode !== SQLITE_BUSY) {
+				throw error
+			}
 
 			Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25)
 		}
 	}
 }
 
+/**
+ * Открывает SQLite с проверкой внешних ключей, включает WAL и применяет миграции.
+ * Создаёт недостающие каталоги и файл с доступом для владельца. При ошибке подготовки закрывает соединение.
+ *
+ * @param path - Путь к файлу SQLite или `:memory:` для временной базы в памяти.
+ * @param steps - Упорядоченная история схемы, по умолчанию из `migrations.ts`.
+ * @returns Соединение, которое должен закрыть вызывающий код, и имена новых миграций.
+ */
 export function openDatabase(path = process.env.SQLITE_PATH || '.data/redmine.sqlite', steps: readonly Migration[] = migrations) {
 	if (path !== ':memory:' && !existsSync(path)) {
 		mkdirSync(dirname(path), { recursive: true, mode: 0o700 })

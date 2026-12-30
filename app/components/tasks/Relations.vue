@@ -66,8 +66,13 @@ import { relatedTasks, subtasks } from '~/data/tasks'
 const props = defineProps<{ related?: boolean; items?: IssueLink[] }>()
 
 const rows = computed(() => {
-	if (props.items) return props.items.map(item => ({ ...item, due: taskDate(item.dueDate) }))
-	if (props.related) return relatedTasks.map(task => ({ ...task, person: task.author, progress: null }))
+	if (props.items) {
+		return props.items.map(item => ({ ...item, due: taskDate(item.dueDate) }))
+	}
+
+	if (props.related) {
+		return relatedTasks.map(task => ({ ...task, person: task.author, progress: null }))
+	}
 
 	return subtasks.map(task => ({ ...task, person: task.assignee, relation: undefined }))
 })

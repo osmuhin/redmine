@@ -1,7 +1,7 @@
 import { issueNumber } from '#shared/auth'
-import { getAuthSession, limitLogins, readAuthBody, requireAuthPost, requireRecentPassword } from '../../../auth/http'
-import { startAuthorization } from '../../../auth/yandex'
-import { saveFlow } from '../../../auth/yandexFlow'
+import { getAuthSession, limitLogins, readAuthBody, requireAuthPost, requireRecentPassword } from '#server/auth/http'
+import { startAuthorization } from '#server/auth/yandex'
+import { saveFlow } from '#server/auth/yandexFlow'
 
 export default defineEventHandler(async event => {
 	const { origin: appUrl, options } = requireAuthPost(event)

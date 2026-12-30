@@ -1,7 +1,7 @@
 import { taskDestination } from '#shared/auth'
-import { readCredentials, requireAuthPost } from '../../../auth/http'
-import { signIn } from '../../../auth/signIn'
-import { pendingConfirmation } from '../../../auth/yandexFlow'
+import { readCredentials, requireAuthPost } from '#server/auth/http'
+import { signIn } from '#server/auth/signIn'
+import { pendingConfirmation } from '#server/auth/yandexFlow'
 
 export default defineEventHandler(async event => {
 	const { options } = requireAuthPost(event)

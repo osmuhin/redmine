@@ -74,17 +74,21 @@ const demoHistory = [
 const history = computed(() => {
 	const issue = props.issue
 
-	if (!issue) return demoHistory.map((item, id) => ({
-		...item, id, private: false, changes: item.change ? [{ label: 'Статус', ...item.change }] : []
-	}))
+	if (!issue) {
+		return demoHistory.map((item, id) => ({
+			...item, id, private: false, changes: item.change ? [{ label: 'Статус', ...item.change }] : []
+		}))
+	}
 
 	const entries = issue.journals
 		.filter(item => item.notes.trim() || (!hideChanges.value && item.changes.length))
 		.map(item => ({ ...item, date: taskDate(item.date), message: item.notes }))
 
-	if (!hideChanges.value) entries.push({
-		id: 0, author: issue.author, date: taskDate(issue.createdOn), private: false, notes: '', message: 'Задача создана', changes: []
-	})
+	if (!hideChanges.value) {
+		entries.push({
+			id: 0, author: issue.author, date: taskDate(issue.createdOn), private: false, notes: '', message: 'Задача создана', changes: []
+		})
+	}
 
 	return entries
 })

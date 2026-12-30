@@ -29,6 +29,7 @@ const items = computed(() => {
 	return session.value?.yandex ? [{ id: 'methods', label: 'Способы входа', icon: 'key' }, logout] : [logout]
 })
 
+/** Открывает настройки входа или завершает сессию и очищает кеш пользователя. */
 async function select({ id }: { id: string }) {
 	if (pending.value) {
 		return

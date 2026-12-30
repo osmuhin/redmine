@@ -1,8 +1,8 @@
 import type { SQLOutputValue } from 'node:sqlite'
-import { readAuthBody, requireAuthPost, requireRecentPassword, sessionCookie } from '../../../auth/http'
-import { logoutRedmine } from '../../../auth/redmine'
-import { readWebSession } from '../../../auth/sessions'
-import { clearFlow } from '../../../auth/yandexFlow'
+import { readAuthBody, requireAuthPost, requireRecentPassword, sessionCookie } from '#server/auth/http'
+import { logoutRedmine } from '#server/auth/redmine'
+import { readWebSession } from '#server/auth/sessions'
+import { clearFlow } from '#server/auth/yandexFlow'
 
 export default defineEventHandler(async event => {
 	const { options } = requireAuthPost(event)
@@ -44,7 +44,7 @@ export default defineEventHandler(async event => {
 
 	for (let i = 0; i < revoked.length; i += batchSize) {
 		await Promise.allSettled(revoked.slice(i, i + batchSize).map(async row => {
-			const web = readWebSession(session.user.id, row)
+			const web = readWebSession(db, session.user.id, row)
 
 			if (web) {
 				await logoutRedmine(web.base, web.cookies)

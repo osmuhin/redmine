@@ -94,7 +94,9 @@ type Field = { label: string; value?: string | null; class?: string; to?: string
 const fields = computed<Field[]>(() => {
 	const issue = props.issue
 
-	if (!issue) return demoFields
+	if (!issue) {
+		return demoFields
+	}
 
 	return [
 		{ label: 'Автор', value: issue.author },

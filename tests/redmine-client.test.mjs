@@ -1,0 +1,681 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { CookieJar } from 'tough-cookie'
+import { createRedmineClient } from '../server/redmine/client.ts'
+
+const base = new URL('https://example.test/rm/')
+
+/** Возвращает HTTP-заголовки, после которых соединение оборвалось до чтения тела. */
+function interrupted(status) {
+	const stream = new ReadableStream({ start: controller => controller.error(new Error('interrupted')) })
+
+	return new Response(stream, { status })
+}
+
+/** Создаёт клиент с тестовой сессией и подменяет `fetch`, проверяя адрес каждого запроса и режим перенаправлений. */
+function client(t, handler, access = {}) {
+	const jar = new CookieJar()
+
+	jar.setCookieSync('sid=web; Path=/rm; Secure; HttpOnly', base.href)
+
+	t.mock.method(globalThis, 'fetch', async (url, init) => {
+		const request = new Request(url, init)
+
+		assert.equal(request.redirect, 'manual')
+		assert.ok(request.url.startsWith(base.href))
+
+		return handler(request.url.slice(base.href.length), request)
+	})
+
+	return createRedmineClient({ base, cookies: jar.serializeSync(), userId: 42, apiKey: 'key-42', ...access })
+}
+
+test('resource methods use the personal REST key, preserve the base path and support empty 204 responses', async t => {
+	const calls = []
+
+	const rm = client(t, async (path, req) => {
+		assert.equal(req.headers.get('x-redmine-api-key'), 'key-42')
+		assert.equal(req.headers.has('cookie'), false)
+
+		const body = req.body && await req.json()
+
+		calls.push([req.method, path, body])
+
+		if (path === 'issues.json') {
+			return Response.json({ issue: { id: 5, subject: 'Test' } }, { status: 201 })
+		}
+
+		if (path === 'time_entries.json') {
+			return Response.json({ time_entry: { id: 9 } }, { status: 201 })
+		}
+
+		if (path === 'issues/5/relations.json') {
+			return Response.json({ relation: { id: 6 } }, { status: 201 })
+		}
+
+		if (path === 'enumerations/time_entry_activities.json') {
+			return Response.json({ time_entry_activities: [{ id: 1 }] })
+		}
+
+		return new Response(null, { status: 204 })
+	})
+
+	assert.equal((await rm.issues.create({ project_id: 3, subject: 'Test' })).id, 5)
+	await rm.issues.update(5, { status_id: 2 })
+	await rm.watchers.add(5, 42)
+	await rm.watchers.remove(5, 42)
+	assert.equal((await rm.relations.add(5, 8, 'relates')).id, 6)
+	await rm.relations.remove(6)
+	assert.equal((await rm.timeEntries.create({ issue_id: 5, hours: 1.5 })).id, 9)
+	await rm.timeEntries.update(9, { hours: 2 })
+	await rm.timeEntries.remove(9)
+	assert.deepEqual(await rm.dictionaries.activities(), [{ id: 1 }])
+	await rm.issues.remove(5)
+
+	assert.deepEqual(calls, [
+		['POST', 'issues.json', { issue: { project_id: 3, subject: 'Test' } }],
+		['PUT', 'issues/5.json', { issue: { status_id: 2 } }],
+		['POST', 'issues/5/watchers.json', { user_id: 42 }],
+		['DELETE', 'issues/5/watchers/42.json', null],
+		['POST', 'issues/5/relations.json', { relation: { issue_to_id: 8, relation_type: 'relates' } }],
+		['DELETE', 'relations/6.json', null],
+		['POST', 'time_entries.json', { time_entry: { issue_id: 5, hours: 1.5 } }],
+		['PUT', 'time_entries/9.json', { time_entry: { hours: 2 } }],
+		['DELETE', 'time_entries/9.json', null],
+		['GET', 'enumerations/time_entry_activities.json', null],
+		['DELETE', 'issues/5.json', null]
+	])
+})
+
+test('upload bytes and bind the returned token to the intended issue', async t => {
+	const rm = client(t, async (path, req) => {
+		if (req.method === 'POST') {
+			assert.equal(path, 'uploads.json?filename=test+file.txt')
+			assert.equal(req.headers.get('content-type'), 'application/octet-stream')
+			assert.equal(await req.text(), 'test')
+
+			return Response.json({ upload: { token: 'file-token' } }, { status: 201 })
+		}
+
+		assert.equal(path, 'issues/5.json')
+		assert.deepEqual(await req.json(), { issue: { uploads: [{ token: 'file-token', filename: 'test file.txt', content_type: 'text/plain' }] } })
+
+		return new Response(null, { status: 204 })
+	})
+
+	const upload = await rm.files.upload('test file.txt', Buffer.from('test'), 'text/plain')
+
+	await rm.files.attach(5, [upload])
+})
+
+test('download rejects unexpected HTML before streaming but allows a declared HTML attachment', async t => {
+	let attachment = { id: 8, filename: 'report.pdf', content_type: 'application/pdf' }
+
+	const rm = client(t, path => {
+		if (path.startsWith('issues/')) {
+			return Response.json({ issue: { id: 7, subject: 'Test', attachments: [attachment] } })
+		}
+
+		const html = attachment.filename === 'report.pdf' ? '<form>Sign in</form>' : '<p>Report</p>'
+
+		return new Response(html, { headers: { 'Content-Type': 'Text/HTML; charset=utf-8' } })
+	})
+
+	await assert.rejects(rm.files.download(7, 8), { statusCode: 502, code: 'invalid_response' })
+	attachment = { id: 8, filename: 'report.html', content_type: 'text/html' }
+
+	const { stream } = await rm.files.download(7, 8)
+
+	assert.equal(await new Response(stream).text(), '<p>Report</p>')
+})
+
+test('issue history rejects malformed fields and duplicate IDs, preserving optional fields', async t => {
+	let journals
+	const rm = client(t, () => Response.json({ issue: { id: 7, subject: 'Test', journals } }))
+
+	assert.equal((await rm.issues.get(7)).journals, undefined)
+	journals = [{ id: 1 }]
+	assert.deepEqual((await rm.issues.get(7)).journals, journals)
+
+	const invalid = [
+		{}, [null], [{ id: 1 }, { id: 1 }], [{ id: 1, notes: 42 }],
+		[{ id: 1, private_notes: 'false' }], [{ id: 1, details: {} }], [{ id: 1, details: [null] }]
+	]
+
+	for (const value of invalid) {
+		journals = value
+		await assert.rejects(rm.issues.get(7), { statusCode: 502, code: 'invalid_response' })
+	}
+})
+
+test('invalid path segments, foreign redirects and upstream validation errors do not leak data or retry writes', async t => {
+	let requests = 0
+
+	const rm = client(t, async path => {
+		requests++
+
+		return path === 'issues/5.json' ? Response.redirect('https://other.invalid/', 307) : new Response('sensitive', { status: 422 })
+	})
+
+	await assert.rejects(async () => rm.issues.get('../admin'), { statusCode: 400 })
+	await assert.rejects(async () => rm.issues.update(5, { subject: 'Test' }), { statusCode: 502 })
+	await assert.rejects(async () => rm.timeEntries.create({ project_id: 7, hours: 2 }), error => error.statusCode === 422 && !error.message.includes('sensitive'))
+	assert.equal(requests, 2)
+})
+
+test('adding a note confirms the new journal by author and ID even if the response is lost', async t => {
+	const note = { id: 8, user: { id: 42 }, notes: 'Hello' }
+	const journals = [note]
+	let writes = 0
+
+	const rm = client(t, async (path, req) => {
+		if (req.method === 'GET') {
+			assert.equal(path, 'issues/7.json?include=journals')
+
+			return Response.json({ issue: { id: 7, subject: 'Test', journals } })
+		}
+
+		assert.equal(path, 'issues/7.json')
+		assert.equal(req.method, 'PUT')
+		assert.deepEqual(await req.json(), { issue: { notes: 'Hello', private_notes: false } })
+		writes++
+		journals.push({ ...note, id: 9 })
+		throw new Error('dropped')
+	})
+
+	assert.equal((await rm.comments.add(7, 'Hello')).id, 9)
+	assert.equal(writes, 1)
+})
+
+test('no write on blank text, missing history or absent permission for private notes', async t => {
+	const rm = client(t, async (path, req) => {
+		assert.equal(req.method, 'GET')
+
+		if (path === 'issues/7') {
+			return new Response('<div id="loggedas"><a href="/rm/users/42">Test</a></div><form id="issue-form" action="/rm/issues/7"><textarea name="issue[notes]"></textarea></form>')
+		}
+
+		return Response.json({ issue: { id: path.startsWith('issues/7.') ? 7 : 8, subject: 'Test', journals: path.startsWith('issues/7.') ? [] : undefined } })
+	})
+
+	await assert.rejects(rm.comments.add(7, '   '), { statusCode: 400 })
+	await assert.rejects(rm.comments.add(7, 'Test', { private: 'false' }), { statusCode: 400 })
+	await assert.rejects(rm.comments.add(7, 'Secret', { private: true }), { statusCode: 403 })
+	await assert.rejects(rm.comments.add(8, 'Message'), { statusCode: 502 })
+})
+
+test('a session storage failure after PUT preserves the upstream refusal or verifies the new comment once', async t => {
+	let status = 403
+	const entries = []
+	const cookies = []
+
+	const rm = client(t, (path, req) => {
+		cookies.push(req.headers.get('cookie'))
+
+		if (req.method === 'GET') {
+			return Response.json({ issue: { id: 7, subject: 'Test', journals: entries } })
+		}
+
+		if (status === 204) {
+			entries.push({ id: 8, user: { id: 42 }, notes: 'Test' })
+		}
+
+		return new Response(null, { status, headers: { 'set-cookie': 'sid=' + status + '; Path=/rm' } })
+	}, {
+		apiKey: undefined,
+		/** Имитирует недоступную SQLite после получения заголовков ответа. */
+		saveCookies() {
+			throw new Error('test storage failure')
+		}
+	})
+
+	await assert.rejects(rm.comments.add(7, 'Test'), { statusCode: 403 })
+	status = 204
+	assert.equal((await rm.comments.add(7, 'Test')).id, 8)
+	assert.deepEqual(cookies, ['sid=web', 'sid=web', 'sid=403', 'sid=403', 'sid=204'])
+})
+
+test('a late response from the same client does not roll back a newer session cookie', async t => {
+	const delayed = Promise.withResolvers()
+	const cookies = []
+	const page = '<div id="loggedas"><a href="/rm/users/42">Test</a></div>'
+
+	const rm = client(t, (path, req) => {
+		cookies.push(req.headers.get('cookie'))
+
+		if (cookies.length === 1) {
+			return delayed.promise
+		}
+
+		return new Response(page, { headers: { 'set-cookie': 'sid=new; Path=/rm' } })
+	})
+
+	const slow = rm.comments.permissions(7)
+
+	await rm.comments.permissions(7)
+	delayed.resolve(new Response(page, { headers: { 'set-cookie': 'sid=old; Path=/rm' } }))
+	await slow
+	await rm.comments.permissions(7)
+	assert.deepEqual(cookies, ['sid=web', 'sid=web', 'sid=new'])
+})
+
+for (const status of [200, 403]) {
+	test('a broken response body preserves the result of a single PUT with status ' + status, async t => {
+		let writes = 0
+		let reads = 0
+		const entries = []
+
+		const rm = client(t, (path, req) => {
+			if (req.method === 'GET') {
+				reads++
+
+				return Response.json({ issue: { id: 7, subject: 'Test', journals: entries } })
+			}
+
+			writes++
+
+			if (status === 200) {
+				entries.push({ id: 8, user: { id: 42 }, notes: 'Test' })
+			}
+
+			return interrupted(status)
+		})
+
+		const result = rm.comments.add(7, 'Test')
+
+		if (status === 200) {
+			assert.equal((await result).id, 8)
+			assert.equal(reads, 2)
+		} else {
+			await assert.rejects(result, { statusCode: 403 })
+			assert.equal(reads, 1)
+		}
+
+		assert.equal(writes, 1)
+	})
+}
+
+/**
+ * Имитирует REST-историю, веб-форму Rails и смену cookies при работе с одним комментарием.
+ * Параметры сценария позволяют воспроизвести конфликт текста, отказ в доступе или потерю изменений.
+ */
+function journals(t, options = {}) {
+	const entry = { id: 8, user: { id: 42 }, notes: "First & <test>\n'second'", private_notes: !!options.private, details: options.details ?? [] }
+	const original = structuredClone(entry)
+	const writes = []
+	let deleted = false
+
+	const rm = client(t, async (path, req) => {
+		if (path === 'issues/7.json?include=journals') {
+			assert.equal(req.headers.get('x-redmine-api-key'), 'key-42')
+			assert.equal(req.headers.has('cookie'), false)
+
+			const history = deleted ? [] : [entry]
+
+			return Response.json({ issue: { id: 7, subject: 'Test', journals: writes.length ? options.after ?? history : history } })
+		}
+
+		assert.equal(req.headers.has('x-redmine-api-key'), false)
+
+		if (path === 'issues/7') {
+			assert.match(req.headers.get('cookie'), /^sid=(web|rotated)$/)
+		} else {
+			assert.equal(req.headers.get('cookie'), 'sid=rotated')
+		}
+
+		if (path === 'issues/7') {
+			if (options.expired) {
+				return Response.redirect(base + 'login?back_url=test')
+			}
+
+			let html = `<meta name="csrf-token" content="a&amp;b"><div id="loggedas"><a href="/rm/users/${options.other ? 41 : 42}">Test</a></div>
+				<form id="issue-form" action="/rm/issues/7"><textarea name="issue[notes]"></textarea></form>
+				<div class="journal has-notes" id="change-8"><div id="note-2">
+				<div class="contextual">
+					<a class="icon-only icon-edit" data-method="get" data-remote="true" href="/rm/journals/8/edit">Edit</a>
+					<a class="icon-only icon-del" data-method="put" data-remote="true" href="/rm/journals/8?journal%5Bnotes%5D=">Delete</a>
+				</div>
+				<div id="journal-8-notes" class="wiki">Note</div></div></div>`
+
+			if (options.noDelete) {
+				html = html.replace('journal%5Bnotes%5D=', 'unrecognized=')
+			}
+
+			return new Response(options.denied ? html.replace('contextual', 'unknown') : html, { headers: { 'set-cookie': 'sid=rotated; Path=/rm; Secure' } })
+		}
+
+		assert.equal(req.headers.get('x-requested-with'), 'XMLHttpRequest')
+		assert.equal(req.headers.get('x-csrf-token'), 'a&b')
+		assert.equal(req.headers.get('referer'), base + 'issues/7')
+
+		if (path === 'journals/8/edit') {
+			const action = options.wrongForm ? 'https://other.invalid/journals/8' : '/rm/journals/8'
+			const notes = options.changedForm ? 'changed' : "First &amp; &lt;test&gt;\n'second'"
+
+			const html = `<form id="journal-8-form" action="${action}" data-remote="true" method="post">
+				<input name="_method" type="hidden" value="put"><textarea name="journal[notes]">\n${notes}</textarea>
+				${options.private ? '<input type="checkbox" name="journal[private_notes]" checked="checked" value="1">' : ''}
+				</form>`
+
+			const escaped = JSON.stringify(html).slice(1,-1).replaceAll("'", "\\'").replaceAll('</', '<\\/')
+
+			return new Response(`$("#journal-8-notes").after('${escaped}'); throw Error("never execute")`)
+		}
+
+		const form = new URLSearchParams(await req.text())
+
+		writes.push({ path, method: req.method, form })
+
+		if (options.unchanged) {
+			return new Response('200 without update')
+		}
+
+		if (req.method === 'POST') {
+			entry.notes = form.get('journal[notes]')
+		} else if (entry.details?.length) {
+			entry.notes = ''
+		} else {
+			deleted = true
+		}
+
+		return options.interrupted ? interrupted(200) : new Response('updated')
+	})
+
+	return { rm, original, writes, entry }
+}
+
+test('edit checks the escaped Rails form, updates the web session and keeps the private flag', async t => {
+	const { rm, original, writes } = journals(t, { private: true })
+	const changed = await rm.comments.edit(7, original, 'New + & text')
+
+	assert.equal(changed.notes, 'New + & text')
+	assert.equal(changed.private_notes, true)
+	assert.equal(writes.length, 1)
+	assert.equal(writes[0].method, 'POST')
+	assert.equal(writes[0].path, 'journals/8')
+	assert.equal(writes[0].form.get('_method'), 'put')
+	assert.equal(writes[0].form.get('journal[private_notes]'), '1')
+})
+
+test('web edit and deletion are verified even if both response streams break', async t => {
+	const { rm, original, writes } = journals(t, { interrupted: true })
+	const edited = await rm.comments.edit(7, original, 'Updated')
+
+	await rm.comments.remove(7, edited)
+	assert.deepEqual(writes.map(item => item.method), ['POST', 'PUT'])
+})
+
+test('a missing journal cannot confirm deletion if its previous changes were unknown', async t => {
+	const { rm, original, entry, writes } = journals(t)
+
+	delete entry.details
+	await assert.rejects(rm.comments.remove(7, original), { code: 'comment_unconfirmed' })
+	assert.equal(writes.length, 1)
+})
+
+test('conflicting journals with the same ID cannot confirm deletion', async t => {
+	const after = []
+	const { rm, original, writes } = journals(t, { after })
+
+	after.push({ ...original, notes: '' }, original)
+	await assert.rejects(rm.comments.remove(7, original), { code: 'comment_unconfirmed' })
+	assert.equal(writes.length, 1)
+})
+
+for (const change of [{ user: { id: 9 } }, { private_notes: true }, { details: [{ name: 'status_id' }] }]) {
+	test('edit requires unchanged ' + Object.keys(change)[0], async t => {
+		const after = []
+		const { rm, original, writes } = journals(t, { after })
+
+		after.push({ ...original, notes: 'Updated', ...change })
+		await assert.rejects(rm.comments.edit(7, original, 'Updated'), { code: 'comment_unconfirmed' })
+		assert.equal(writes.length, 1)
+	})
+}
+
+for (const details of [[], [{ name: 'status_id', old_value: '1', new_value: '2' }]]) {
+	test('delete verifies the result and preserves ' + details.length + ' journal changes', async t => {
+		const { rm, original, writes } = journals(t, { details })
+
+		await rm.comments.remove(7, original)
+		assert.equal(writes.length, 1)
+		assert.equal(writes[0].method, 'PUT')
+		assert.equal(writes[0].path, 'journals/8?journal%5Bnotes%5D=')
+		assert.deepEqual(await rm.comments.list(7), [])
+	})
+}
+
+for (const [mode, status] of Object.entries({ expired: 401, other: 403, denied: 403, wrongForm: 502, changedForm: 409, unchanged: 502 })) {
+	test('edit respects ' + mode + ' and never resends', async t => {
+		const { rm, original, writes } = journals(t, { [mode]: true })
+
+		await assert.rejects(rm.comments.edit(7, original, 'New'), { statusCode: status })
+		assert.equal(writes.length, mode === 'unchanged' ? 1 : 0)
+	})
+}
+
+test('refuses a stale or unrelated comment and an empty edit', async t => {
+	const { rm, original, writes } = journals(t)
+
+	await assert.rejects(rm.comments.remove(7, { ...original, notes: 'old' }), { statusCode: 409 })
+	await assert.rejects(rm.comments.remove(7, { ...original, id: 2 }), { statusCode: 404 })
+	await assert.rejects(rm.comments.edit(7, original, ''), { statusCode: 400 })
+	assert.equal(writes.length, 0)
+})
+
+test('current user identity must match the session and excludes the upstream key', async t => {
+	let id = 42
+
+	const rm = client(t, async path => {
+		assert.equal(path, 'users/current.json')
+
+		return Response.json({ user: { id, login: 'test', firstname: 'A', lastname: 'B', api_key: 'secret' } })
+	})
+
+	assert.deepEqual(await rm.currentUser(), { id: 42, login: 'test', firstname: 'A', lastname: 'B' })
+	id++
+	await assert.rejects(rm.currentUser(), { statusCode: 403 })
+})
+
+test('never accepts a login page in place of a successful REST write', async t => {
+	const rm = client(t, () => new Response('<form>Sign in</form>', { headers: { 'Content-Type': 'text/html' } }))
+
+	await assert.rejects(rm.issues.update(7, { subject: 'Test' }), { statusCode: 502 })
+})
+
+test('a permission check returns journal actions without disclosing HTML or tokens', async t => {
+	const { rm, writes } = journals(t)
+	const actions = await rm.comments.permissions(7)
+
+	assert.equal(actions.canAdd, true)
+	assert.equal(actions.canAddPrivate, false)
+	assert.deepEqual(actions.entries.get(8), { canEdit: true, canDelete: true })
+	assert.deepEqual(Object.keys(actions).sort(), ['canAdd', 'canAddPrivate', 'entries'])
+	assert.deepEqual(writes, [])
+})
+
+test('permission checks use only the controls of the matching journal', async t => {
+	const rm = client(t, () => new Response(`<div id="loggedas"><a href="/rm/users/42">Test</a></div>
+		<div class="journal" id="change-8"><div><div class="contextual">
+			<a class="icon-edit" data-method="get" data-remote="true" href="/rm/journals/8/edit">Edit</a>
+		</div></div></div>
+		<div class="journal" id="change-9"><div><div class="contextual">
+			<a class="icon-del" data-method="put" data-remote="true" href="/rm/journals/9?journal%5Bnotes%5D=">Delete</a>
+		</div></div></div>
+		<div class="journal" id="change-10"><div><div class="wiki"><div class="contextual">
+			<a class="icon-edit" data-method="get" data-remote="true" href="/rm/journals/10/edit">Fake</a>
+		</div></div></div></div>`))
+
+	const { entries } = await rm.comments.permissions(7)
+
+	assert.deepEqual(entries.get(8), { canEdit: true, canDelete: false })
+	assert.deepEqual(entries.get(9), { canEdit: false, canDelete: true })
+	assert.deepEqual(entries.get(10), { canEdit: false, canDelete: false })
+})
+
+test('a real deletion requires an explicit, recognized delete action, not just edit permission', async t => {
+	const { rm, original, writes } = journals(t, { noDelete: true })
+	const actions = await rm.comments.permissions(7)
+
+	assert.equal(actions.entries.get(8).canEdit, true)
+	assert.equal(actions.entries.get(8).canDelete, false)
+	await assert.rejects(rm.comments.remove(7, original), { statusCode: 403 })
+	assert.deepEqual(writes, [])
+})
+
+/** Открывает временную SQLite с отдельным ключом и возвращает операции над тестовыми сессиями. */
+async function sessionStore(t) {
+	const { randomBytes } = await import('node:crypto')
+	const { openDatabase } = await import('../server/database/sqlite.ts')
+	const { authConfig, createSession, readRedmineAccess, revokeSession } = await import('../server/auth/sessions.ts')
+	const { db } = openDatabase(':memory:')
+	const saved = { REDMINE_URL: process.env.REDMINE_URL, AUTH_ENCRYPTION_KEY: process.env.AUTH_ENCRYPTION_KEY }
+
+	t.after(() => {
+		db.close()
+
+		for (const [key, value] of Object.entries(saved)) {
+			if (value === undefined) {
+				delete process.env[key]
+			} else {
+				process.env[key] = value
+			}
+		}
+	})
+
+	process.env.REDMINE_URL = base.href
+	process.env.AUTH_ENCRYPTION_KEY = randomBytes(32).toString('base64')
+
+	/** Сохраняет отдельные cookies и ключ тестового пользователя в SQLite и создаёт клиент по выданному токену. */
+	function login(id) {
+		const jar = new CookieJar()
+
+		jar.setCookieSync('sid=' + id + '; Secure; HttpOnly; Path=/rm', base.href)
+
+		const session = { user: { id, name: 'Test' }, apiKey: 'key-' + id, cookies: jar.serializeSync() }
+		const { token } = createSession(db, authConfig(), { login: 'test-' + id, password: 'fake' }, session)
+
+		return { token, rm: createRedmineClient(readRedmineAccess(db, token)) }
+	}
+
+	return { db, login, readRedmineAccess, revokeSession }
+}
+
+test('two active SQLite sessions keep their own API keys and cookie jars, including concurrent requests', async t => {
+	const { db, login, readRedmineAccess, revokeSession } = await sessionStore(t)
+	const first = login(42)
+	const second = login(48)
+
+	t.mock.method(globalThis, 'fetch', async (url, init) => {
+		const req = new Request(url, init)
+		const id = Number(url.pathname.split('/').pop().split('.')[0])
+
+		if (url.pathname.endsWith('.json')) {
+			assert.equal(req.headers.get('x-redmine-api-key'), 'key-' + id)
+			assert.equal(req.headers.has('cookie'), false)
+
+			return Response.json({ issue: { id, subject: 'Test', journals: [] } })
+		}
+
+		assert.equal(req.headers.get('cookie'), 'sid=' + id)
+		assert.equal(req.headers.has('x-redmine-api-key'), false)
+
+		return new Response('<div id="loggedas"><a href="/rm/users/' + id + '">Test</a></div>')
+	})
+
+	await Promise.all([first, second].map(async ({ rm }) => {
+		await rm.comments.permissions(rm.userId)
+		await rm.comments.list(rm.userId)
+	}))
+
+	revokeSession(db, first.token)
+	assert.equal(readRedmineAccess(db, first.token), null)
+	assert.equal(readRedmineAccess(db, second.token).userId, 48)
+})
+
+test('web cookies persist encrypted across clients and stale responses cannot overwrite or revive a session', async t => {
+	const { db, login, readRedmineAccess, revokeSession } = await sessionStore(t)
+	const { rm, token } = login(42)
+	const stale = createRedmineClient(readRedmineAccess(db, token))
+	const seen = []
+	let next = 'rotated'
+
+	t.mock.method(globalThis, 'fetch', async (url, init) => {
+		const headers = { 'set-cookie': 'sid=' + next + '; Secure; HttpOnly; Path=/rm' }
+
+		if (url.pathname.endsWith('.json')) {
+			return Response.json({ issue: { id: 7, subject: 'Test' } }, { headers })
+		}
+
+		seen.push(init.headers.get('cookie'))
+
+		return new Response('<div id="loggedas"><a href="/rm/users/42">Test</a></div>', { headers })
+	})
+
+	await rm.comments.permissions(7)
+	next = 'fresh'
+	await rm.comments.permissions(7)
+	next = 'stale'
+	await stale.comments.permissions(7)
+	await createRedmineClient(readRedmineAccess(db, token)).issues.get(7)
+
+	const encrypted = db.prepare('SELECT encrypted_cookies FROM sessions').get().encrypted_cookies
+
+	assert.doesNotMatch(Buffer.from(encrypted).toString(), /fresh|rotated|stale/)
+
+	const active = createRedmineClient(readRedmineAccess(db, token))
+
+	revokeSession(db, token)
+	await active.comments.permissions(7)
+	assert.deepEqual(seen, ['sid=42', 'sid=rotated', 'sid=42', 'sid=fresh'])
+	assert.equal(readRedmineAccess(db, token), null)
+})
+
+/** Моделирует отправку приватного комментария и последующую сверку поля private_notes. */
+function privateComment(t, status, flag) {
+	let writes = 0
+	const entries = []
+
+	const rm = client(t, async (path, req) => {
+		if (path === 'issues/7') {
+			return new Response(`<div id="loggedas"><a href="/rm/users/42">Test</a></div>
+			<form id="issue-form" action="/rm/issues/7">
+				<textarea name="issue[notes]"></textarea><input type="checkbox" name="issue[private_notes]" value="1">
+			</form>`)
+		}
+
+		if (req.method === 'GET') {
+			return Response.json({ issue: { id: 7, subject: 'Test', journals: entries } })
+		}
+
+		writes++
+		assert.deepEqual(await req.json(), { issue: { notes: 'Private', private_notes: true } })
+
+		entries.push({ id: 8, user: { id: 42 }, notes: 'Private', private_notes: flag })
+
+		return new Response(null, { status })
+	})
+
+	return { result: rm.comments.add(7, 'Private', { private: true }), writes: () => writes }
+}
+
+test('private add explicitly requests privacy and never falls back to public on rejection', async t => {
+	const { result, writes } = privateComment(t, 403)
+
+	await assert.rejects(result, { statusCode: 403 })
+	assert.equal(writes(), 1)
+})
+
+for (const flag of [false, 'false', '0', undefined, true]) {
+	test('private add requires boolean true, received ' + JSON.stringify(flag), async t => {
+		const { result, writes } = privateComment(t, 204, flag)
+
+		if (flag === true) {
+			assert.equal((await result).private_notes, true)
+		} else {
+			await assert.rejects(result, { code: 'comment_unconfirmed' })
+		}
+
+		assert.equal(writes(), 1)
+	})
+}

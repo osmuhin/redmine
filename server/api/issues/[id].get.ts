@@ -1,8 +1,5 @@
-import { positiveId, requireRedmine } from '../../redmine/client'
-import { issueDetails } from '../../redmine/detail'
+import { positiveId, defineRedmineHandler } from '#server/redmine/context'
+import { issueDetails } from '#server/redmine/detail'
 
-export default defineEventHandler(event => {
-	const access = requireRedmine(event)
-
-	return issueDetails(access, positiveId(getRouterParam(event, 'id')))
-})
+/** Проверяет номер задачи из маршрута и собирает карточку с правами текущего пользователя. */
+export default defineRedmineHandler((client, event) => issueDetails(client, positiveId(getRouterParam(event, 'id'))))

@@ -1,5 +1,5 @@
-import { readAuthBody, requireAuthPost, requireProfileSession } from '../../../auth/http'
-import { clearFlow } from '../../../auth/yandexFlow'
+import { readAuthBody, requireAuthPost, requireProfileSession } from '#server/auth/http'
+import { clearFlow } from '#server/auth/yandexFlow'
 
 export default defineEventHandler(async event => {
 	const { options } = requireAuthPost(event)

@@ -1,9 +1,9 @@
 import { taskDestination } from '#shared/auth'
-import { getAuthSession } from '../../../auth/http'
-import { linkYandex, yandexAccount } from '../../../auth/sessions'
-import { signIn } from '../../../auth/signIn'
-import { yandexEnabled, yandexProfile } from '../../../auth/yandex'
-import { clearFlow, saveFlow, takeAuthorization } from '../../../auth/yandexFlow'
+import { getAuthSession } from '#server/auth/http'
+import { linkYandex, yandexAccount } from '#server/auth/sessions'
+import { signIn } from '#server/auth/signIn'
+import { yandexEnabled, yandexProfile } from '#server/auth/yandex'
+import { clearFlow, saveFlow, takeAuthorization } from '#server/auth/yandexFlow'
 
 export default defineEventHandler(async event => {
 	setResponseHeader(event, 'Cache-Control', 'no-store')

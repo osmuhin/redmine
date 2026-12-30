@@ -1,4 +1,4 @@
-import { pendingConfirmation } from '../../../auth/yandexFlow'
+import { pendingConfirmation } from '#server/auth/yandexFlow'
 
 export default defineEventHandler(event => {
 	setResponseHeader(event, 'Cache-Control', 'private, no-store')
