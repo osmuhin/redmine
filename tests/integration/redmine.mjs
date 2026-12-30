@@ -14,9 +14,11 @@ const form = `<form action="/rm/login" method="post">
 
 const account = '<meta name="csrf-token" content="sign-out"><div id="loggedas"><a href="/rm/users/42">Test</a></div>'
 
-export async function startFixture(t) {
+export async function startFixture(t, { yandex = false } = {}) {
 	const sessions = new Map()
 	const requests = []
+	const outdated = new Set()
+	const auth = {}
 
 	const issues = [
 		{ id: 197132, subject: 'Primary test issue', author: { name: 'Author' }, tracker: { name: 'Ошибка' }, priority: { name: 'Обычная' }, status: { name: 'К выкладке' }, project: { name: 'Test' }, updated_on: '2026-12-01T22:15:00Z', due_date: '2026-12-29', description: 'private description' },
@@ -125,7 +127,10 @@ export async function startFixture(t) {
 		}
 
 		if (req.url === '/rm/login' && req.method === 'POST' && ticket === 'guest' && cookie.includes('pref=ru') && body.get('authenticity_token') === 'a&b+=') {
-			if (body.get('password') !== ' pass+& ') return res.end(form)
+			await auth.beforeLogin?.()
+
+			if (auth.loginStatus) return res.writeHead(auth.loginStatus).end()
+			if (outdated.has(body.get('username')) || body.get('password') !== ' pass+& ') return res.end(form)
 			if (body.get('username') === 'mfa') return res.end('<input name="twofa_code">')
 			if (body.get('username') === 'redirect') return res.writeHead(307, { location: 'https://other.invalid/login' }).end()
 
@@ -149,8 +154,12 @@ export async function startFixture(t) {
 		if (req.url === '/rm/users/current.json') {
 			const basic = 'Basic ' + Buffer.from('basic: pass+& ').toString('base64')
 
+			if (req.headers.authorization === basic && auth.basicStatus) return res.writeHead(auth.basicStatus).end()
+
 			if (req.headers.authorization === basic || (login && login !== 'basic')) {
 				const user = { id: login === 'mismatch' ? 77 : login === 'another' ? 43 : 42, login: login ?? 'basic', firstname: 'Test', lastname: 'User', api_key: login === 'webonly' ? undefined : 'fixture-' + (login ?? 'basic') }
+
+				if (auth.apiKey) user.api_key = auth.apiKey
 
 				return res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ user }))
 			}
@@ -168,8 +177,11 @@ export async function startFixture(t) {
 	const dir = mkdtempSync(join(tmpdir(), 'redmine-test-'))
 	const database = join(dir, 'test.sqlite')
 
-	const app = spawn(process.execPath, ['.output/server/index.mjs'], {
+	const options = yandex ? ['--import', './tests/integration/yandex-provider.mjs'] : []
+
+	const app = spawn(process.execPath, [...options, '.output/server/index.mjs'], {
 		env: {
+			...(yandex && { YANDEX_CLIENT_ID: 'test-app', YANDEX_CLIENT_SECRET: 'test-secret' }),
 			NITRO_HOST: '127.0.0.1',
 			NITRO_PORT: '0',
 			SQLITE_PATH: database,
@@ -188,7 +200,7 @@ export async function startFixture(t) {
 	for await (const line of createInterface({ input: app.stdout })) {
 		const url = line.match(/Listening on (http:\/\/127\.0\.0\.1:\d+)/)?.[1]
 
-		if (url) return { url, database, sessions, requests }
+		if (url) return { url, database, sessions, requests, outdated, auth }
 	}
 
 	throw new Error('Сначала выполни pnpm build')

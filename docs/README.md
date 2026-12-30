@@ -11,7 +11,7 @@
 | Настроить и проверить вход по паролю | [Авторизация на сервере](backend.md#вход-по-паролю) |
 | Изменить выборку задач и подсчёт часов | [Мои задачи и время за день](backend.md#мои-задачи-и-время-за-день) |
 | Изменить данные карточки или скачивание файлов | [Карточка задачи](backend.md#карточка-задачи) |
-| Спроектировать привязку Яндекс ID или автовход | [Сценарии авторизации](superpowers/specs/2026-12-28-auth-design.md) |
+| Подключить Яндекс ID и проверить повторный вход | [Настройка Яндекс ID](backend.md#яндекс-id) и [сценарии авторизации](superpowers/specs/2026-12-28-auth-design.md) |
 | Работать с историей задачи и веб-формами | [Комментарии](superpowers/specs/2026-12-28-comments-design.md) |
 | Реализовать таймер или списание времени | [Учёт времени](superpowers/specs/2026-12-28-time-tracking-design.md) |
 | Подключить первый сценарий от входа до записи времени | [План интеграции](superpowers/plans/2026-12-28-redmine-integration.md) |
@@ -37,7 +37,7 @@ pnpm dev
 | --- | --- |
 | `pnpm format:check` | [Локальный форматтер](../format-client.mjs) проверяет Vue, CSS, JS и TS без перезаписи файлов. Markdown он пропускает. |
 | `node --test tests/*.test.mjs` | [Тесты](../tests/) SQLite, форм, доступности полей, календаря, выбора и форматтера. Можно передать один файл, например `node --test tests/database.test.mjs`. |
-| `pnpm build` и затем `node --test tests/integration/*.test.mjs` | [Вход и выход](../tests/integration/auth.test.mjs), [задачи и время](../tests/integration/issues.test.mjs), [карточка и вложения](../tests/integration/detail.test.mjs) на локальной сборке с имитацией Redmine и временной SQLite. |
+| `pnpm build` и затем `node --test tests/integration/*.test.mjs` | [Вход и выход](../tests/integration/auth.test.mjs), [Яндекс ID](../tests/integration/yandex.test.mjs), [задачи и время](../tests/integration/issues.test.mjs), [карточка и вложения](../tests/integration/detail.test.mjs) на локальной сборке с имитацией Яндекса, Redmine и временной SQLite. |
 | `pnpm exec tsc --noEmit -p .nuxt/tsconfig.server.json` | Типы серверного кода после `nuxt prepare` или сборки. |
 | `pnpm build` и затем `pnpm preview` | Сборка Nuxt и её локальный просмотр. |
 

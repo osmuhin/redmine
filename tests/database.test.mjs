@@ -140,6 +140,24 @@ test('credentials are per user, sessions are per device and deletion cascades', 
 	assert.equal(db.prepare('SELECT * FROM redmine_credentials').get(), undefined)
 })
 
+test('upgrading to Yandex OAuth preserves password users and enforces unique browser tokens', t => {
+	const path = databasePath(t)
+	const old = openDatabase(path, migrations.slice(0, 3))
+
+	old.db.exec('INSERT INTO users (redmine_user_id) VALUES (42)')
+	old.db.close()
+
+	const { db } = openDatabase(path)
+
+	t.after(() => db.close())
+	assert.equal(db.prepare('SELECT redmine_user_id FROM users').get().redmine_user_id, 42)
+
+	const sql = "INSERT INTO yandex_flows (token_hash, encrypted_data, expires_at) VALUES (x'01', x'02', unixepoch() + 60)"
+
+	db.exec(sql)
+	assert.throws(() => db.exec(sql), /UNIQUE/)
+})
+
 test('one timer per user and one result per time operation', t => {
 	const db = memoryDatabase(t)
 	const timer = db.prepare('INSERT INTO timers (user_id, issue_id, elapsed_seconds) VALUES (1, ?, ?)')

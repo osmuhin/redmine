@@ -1,8 +1,29 @@
 import type { H3Event } from 'h3'
-import { isLocalHttp } from './sessions'
+import { isLocalHttp, readSession } from './sessions'
 import type { Credentials } from './redmine'
 
 export const sessionCookie = 'redmine_wrapper'
+
+export function cookieOptions(url: URL) {
+	return { path: '/', httpOnly: true, secure: !isLocalHttp(url), sameSite: 'lax' as const }
+}
+
+export function requireSession(event: H3Event) {
+	const session = readSession(event.context.db, getCookie(event, sessionCookie))
+
+	if (!session) throw createError({ statusCode: 401 })
+
+	return session
+}
+
+// Cookie общая для вкладок. Форма могла открыться до смены пользователя.
+export function requireProfileSession(event: H3Event, userId: unknown) {
+	const session = requireSession(event)
+
+	if (session.user.id !== userId) throw createError({ statusCode: 409 })
+
+	return session
+}
 
 export function requireAuthPost(event: H3Event) {
 	setResponseHeader(event, 'Cache-Control', 'no-store')
@@ -17,16 +38,20 @@ export function requireAuthPost(event: H3Event) {
 	if (url.host !== getRequestHost(event) || (url.protocol !== 'https:' && !isLocalHttp(url))) throw createError({ statusCode: 403 })
 	if (getRequestHeader(event, 'content-type')?.split(';')[0]?.trim() !== 'application/json') throw createError({ statusCode: 415 })
 
-	return { path: '/', httpOnly: true, secure: !isLocalHttp(url), sameSite: 'lax' as const }
+	return cookieOptions(url)
 }
 
-export async function readCredentials(event: H3Event): Promise<Credentials> {
+export function readAuthBody<T>(event: H3Event) {
 	const length = Number(getRequestHeader(event, 'content-length'))
 
 	if (!Number.isSafeInteger(length) || length < 1) throw createError({ statusCode: 400 })
 	if (length > 16384) throw createError({ statusCode: 413 })
 
-	const body = await readBody<Partial<Credentials>>(event, { strict: true })
+	return readBody<T>(event, { strict: true })
+}
+
+export async function readCredentials(event: H3Event) {
+	const body = await readAuthBody<Partial<Credentials> & { reference?: unknown }>(event)
 
 	if (typeof body?.login !== 'string' || typeof body.password !== 'string') throw createError({ statusCode: 400 })
 
@@ -35,13 +60,13 @@ export async function readCredentials(event: H3Event): Promise<Credentials> {
 
 	if (!login || login.length > 255 || !password || password.length > 4096) throw createError({ statusCode: 400 })
 
-	return { login, password }
+	return { credentials: { login, password }, reference: body.reference }
 }
 
 // Лимит на процесс. Не доверяем произвольному X-Forwarded-For.
 const attempts = new Map<string, { until: number; count: number }>()
 
-export function limitLogins(event: H3Event, login: string) {
+export function limitLogins(event: H3Event, login?: string) {
 	const now = Date.now()
 
 	for (const [key, value] of attempts) {
@@ -61,5 +86,6 @@ export function limitLogins(event: H3Event, login: string) {
 	}
 
 	check('ip:' + getRequestIP(event), 60)
-	check('login:' + login.toLowerCase(), 6)
+
+	if (login) check('login:' + login.toLowerCase(), 6)
 }

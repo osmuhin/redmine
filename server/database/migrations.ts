@@ -66,5 +66,18 @@ export const migrations = [
 				CHECK ((status = 'confirmed') = (redmine_time_entry_id IS NOT NULL))
 			) STRICT;
 		`
+	},
+	{
+		name: '004_yandex_flows',
+		sql: `
+			CREATE TABLE yandex_flows (
+				token_hash BLOB PRIMARY KEY,
+				state_hash BLOB,
+				encrypted_data BLOB NOT NULL,
+				expires_at INTEGER NOT NULL
+			) STRICT, WITHOUT ROWID;
+
+			CREATE INDEX yandex_expiry ON yandex_flows(expires_at);
+		`
 	}
 ]

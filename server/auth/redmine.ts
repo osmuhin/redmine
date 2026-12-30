@@ -43,7 +43,7 @@ function webClient(base: URL, jar: CookieJar, timeout: number) {
 			await response.body?.cancel()
 
 			if (response.status === 429) throw new RedmineError(429)
-			if (response.status === 401 && form) throw new RedmineError(401)
+			if (form && (response.status === 401 || response.status === 403)) throw new RedmineError(response.status)
 
 			const location = response.headers.get('location')
 
@@ -73,7 +73,7 @@ function webClient(base: URL, jar: CookieJar, timeout: number) {
 
 			if (response.status === 401 && !basic) return null
 
-			throw new RedmineError(response.status === 429 ? 429 : 502)
+			throw new RedmineError([401, 403, 429].includes(response.status) ? response.status : 502)
 		}
 
 		const { user } = await response.json()
