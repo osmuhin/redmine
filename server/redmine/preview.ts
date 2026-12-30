@@ -14,6 +14,7 @@ export interface Issue {
 	due_date?: string
 }
 
+/** Выбирает общие поля списка и карточки, заменяя вложенные объекты Redmine их названиями. */
 export function issuePreview(issue: Issue): IssuePreview {
 	return {
 		id: issue.id,

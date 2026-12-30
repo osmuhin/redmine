@@ -2,6 +2,10 @@ import { limitLogins, readCredentials, requireAuthPost, sessionCookie } from '#s
 import { loginRedmine, logoutRedmine, RedmineAuthError } from '#server/auth/redmine'
 import { authConfig, createSession, readSession, sessionLifetime } from '#server/auth/sessions'
 
+/**
+ * Проверяет запрос и лимиты входа, авторизует пользователя в Redmine и выдаёт сессионную cookie обёртки.
+ * После сохранения новой сессии пытается закрыть прежнюю веб-сессию. Браузеру возвращает только профиль.
+ */
 export default defineEventHandler(async event => {
 	const options = requireAuthPost(event)
 	const credentials = await readCredentials(event)
@@ -26,7 +30,9 @@ export default defineEventHandler(async event => {
 
 	setCookie(event, sessionCookie, token, { ...options, maxAge: sessionLifetime })
 
-	if (oldSession) await logoutRedmine(oldSession.base, oldSession.cookies).catch(() => {})
+	if (oldSession) {
+		await logoutRedmine(oldSession.base, oldSession.cookies).catch(() => {})
+	}
 
 	return { user: login.user }
 })

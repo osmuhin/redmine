@@ -11,6 +11,10 @@ const relations = new Map([
 	['copied_to', ['Скопирована в', 'Скопирована из']]
 ])
 
+/**
+ * Собирает подзадачи и связи с учётом направления каждой связи.
+ * Запрашивает сведения по группам до 100 уникальных ID. При сбое использует уже полученные данные.
+ */
 async function links(client: RedmineClient, issue: Detail) {
 	const children = issue.children ?? []
 
@@ -33,13 +37,21 @@ async function links(client: RedmineClient, issue: Detail) {
 		const query = { issue_id: batch.join(','), status_id: '*' }
 		const result = await client.issues.list(query, signal).catch(() => null)
 
-		if (!result) break
+		if (!result) {
+			break
+		}
 
 		for (const item of result) {
-			if (batch.includes(item.id)) details.set(item.id, item)
+			if (batch.includes(item.id)) {
+				details.set(item.id, item)
+			}
 		}
 	}
 
+	/**
+	 * Преобразует задачу в строку таблицы. Для связи показывает автора, для подзадачи — исполнителя.
+	 * Если заголовок недоступен, подставляет номер задачи.
+	 */
 	function link(id: number, fallback?: LinkedIssue, relation?: string): IssueLink {
 		const task = details.get(id) ?? fallback
 
@@ -68,6 +80,7 @@ const attributes = new Map([
 	['category_id', 'Категория'], ['fixed_version_id', 'Версия'], ['is_private', 'Приватная задача']
 ])
 
+/** Индексирует названия по ID. При совпадении ID сохраняет имя из первого источника. */
 function indexNames(items: ({ id?: number; name: string } | undefined)[]) {
 	const index = new Map<number, string>()
 
@@ -80,11 +93,16 @@ function indexNames(items: ({ id?: number; name: string } | undefined)[]) {
 	return index
 }
 
+/**
+ * Преобразует историю Redmine в комментарии и изменения полей, начиная с наибольшего ID записи.
+ * Загружает справочники только для тех полей, которые менялись в этой задаче.
+ */
 async function history(client: RedmineClient, issue: Detail): Promise<IssueJournal[]> {
 	const journals = issue.journals ?? []
 	const fields = new Set(journals.flatMap(item => item.details?.map(change => change.name) ?? []))
 	const people = [issue.author, issue.assigned_to, ...(issue.watchers ?? []), ...journals.map(j => j.user)]
 
+	/** При наличии поля в истории запрашивает справочник с лимитом в пять секунд. При сбое возвращает пустой список. */
 	function names(field: string, fetch: (signal: AbortSignal) => Promise<Named[]>) {
 		return fields.has(field) ? fetch(AbortSignal.timeout(5000)).catch(() => []) : []
 	}
@@ -102,19 +120,36 @@ async function history(client: RedmineClient, issue: Detail): Promise<IssueJourn
 
 	const customFields = indexNames(issue.custom_fields ?? [])
 
+	/** Определяет подпись изменения по типу свойства и подготавливает прежнее и новое значения для карточки. */
 	function describe(change: Change) {
 		const field = String(change.name)
 		let label = attributes.get(field) ?? field
 
-		if (change.property === 'cf') label = customFields.get(Number(field)) ?? 'Поле #' + field
+		if (change.property === 'cf') {
+			label = customFields.get(Number(field)) ?? 'Поле #' + field
+		}
 
-		if (change.property === 'attachment') label = 'Файл'
-		if (change.property === 'relation') label = 'Связь'
+		if (change.property === 'attachment') {
+			label = 'Файл'
+		}
 
+		if (change.property === 'relation') {
+			label = 'Связь'
+		}
+
+		/** Форматирует процент, признак приватности или ссылку по ID. При отсутствии названия сохраняет номер. */
 		function format(value: string | null | undefined) {
-			if (value == null || value === '') return '—'
-			if (field === 'done_ratio') return value + '%'
-			if (field === 'is_private') return value === '1' ? 'Да' : 'Нет'
+			if (value == null || value === '') {
+				return '—'
+			}
+
+			if (field === 'done_ratio') {
+				return value + '%'
+			}
+
+			if (field === 'is_private') {
+				return value === '1' ? 'Да' : 'Нет'
+			}
 
 			return dictionaries.get(field)?.get(Number(value)) ?? (field.endsWith('_id') ? '#' + value : String(value))
 		}
@@ -132,10 +167,17 @@ async function history(client: RedmineClient, issue: Detail): Promise<IssueJourn
 	})).sort((a, b) => b.id - a.id)
 }
 
+/** Преобразует конечное число или строку с часами в число. Для пустого или некорректного значения возвращает `null`. */
 function hours(value: string | number | undefined) {
 	return value != null && value !== '' && Number.isFinite(Number(value)) ? Number(value) : null
 }
 
+/**
+ * Собирает данные карточки из доступной пользователю задачи.
+ * Параллельно запрашивает описание проекта, сведения о связях и названия полей истории.
+ *
+ * @returns Поля для отображения в обёртке, включая метаданные вложений без прямых адресов скачивания.
+ */
 export async function issueDetails(client: RedmineClient, id: number): Promise<IssueDetails> {
 	const issue = await client.issues.get(id)
 	const projectId = issue.project?.id

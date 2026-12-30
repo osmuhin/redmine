@@ -32,15 +32,22 @@ import { object, string, type InferType } from 'yup'
 
 definePageMeta({
 	alias: '/login',
+	/** На главной проверяет сессию и направляет вошедшего пользователя к задачам. Адрес `/login` оставляет для повторного входа. */
 	async middleware(to) {
 		// /login остаётся доступным, если Redmine отклонил запрос при живой локальной сессии.
-		if (to.path !== '/') return
+		if (to.path !== '/') {
+			return
+		}
 
-		if (import.meta.server) useResponseHeader('Cache-Control').value = 'private, no-store'
+		if (import.meta.server) {
+			useResponseHeader('Cache-Control').value = 'private, no-store'
+		}
 
 		const { data } = await useFetch('/api/auth/session', { key: 'home-session', retry: 0 })
 
-		if (data.value?.user) return navigateTo('/tasks', { replace: true })
+		if (data.value?.user) {
+			return navigateTo('/tasks', { replace: true })
+		}
 	}
 })
 
@@ -72,6 +79,10 @@ const messages: Record<number, string> = {
 
 watch([login, password], () => { error.value = '' })
 
+/**
+ * Отправляет проверенные реквизиты один раз и при ошибке выделяет пароль для исправления.
+ * После входа очищает пароль и кеш пользователя, затем открывает запрошенную задачу или список.
+ */
 const submit = handleSubmit(async values => {
 	error.value = ''
 

@@ -4,6 +4,10 @@ import { readRedmineAccess } from '#server/auth/sessions'
 import { createRedmineClient, type RedmineClient } from './client'
 import { RedmineError } from './transport'
 
+/**
+ * Создаёт клиент текущего запроса по сессионной cookie и данным из SQLite.
+ * Запрещает кеширование персонального ответа и возвращает ошибку 401 при отсутствии доступа.
+ */
 export function requireRedmine(event: H3Event) {
 	setResponseHeader(event, 'Cache-Control', 'private, no-store')
 
@@ -16,6 +20,10 @@ export function requireRedmine(event: H3Event) {
 	return createRedmineClient(access)
 }
 
+/**
+ * Оборачивает обработчик Nitro проверкой сессии и передаёт ему клиент и событие запроса.
+ * Для ошибок клиента сохраняет HTTP-статус, скрывая внутренние подробности от браузера.
+ */
 export function defineRedmineHandler<T>(handler: (client: RedmineClient, event: H3Event) => Promise<T>) {
 	return defineEventHandler(async event => {
 		const client = requireRedmine(event)
@@ -32,6 +40,7 @@ export function defineRedmineHandler<T>(handler: (client: RedmineClient, event: 
 	})
 }
 
+/** Разбирает параметр маршрута как положительный десятичный ID без ведущих нулей. При ошибке возвращает HTTP 400. */
 export function positiveId(value: string | undefined) {
 	if (!value || !/^[1-9]\d*$/.test(value) || !Number.isSafeInteger(Number(value))) {
 		throw createError({ statusCode: 400 })

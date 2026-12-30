@@ -70,7 +70,9 @@ const issues = useFetch('/api/issues', {
 watch(userId, id => {
 	issues.clear()
 
-	if (id) issues.execute()
+	if (id) {
+		issues.execute()
+	}
 }, { immediate: true })
 
 const error = computed(() => session.error.value ?? (userId.value ? issues.error.value : null))
@@ -80,15 +82,26 @@ const secondaryTasks = computed(() => guest.value ? demoSecondary : issues.data.
 const total = computed(() => primaryTasks.value.length + secondaryTasks.value.length)
 
 const message = computed(() => {
-	if (session.error.value) return 'Не удалось проверить вход.'
-	if (error.value?.statusCode === 401) return 'Сессия истекла. Войдите в Redmine ещё раз.'
-	if (error.value?.statusCode === 403) return 'Redmine запретил доступ к списку задач.'
+	if (session.error.value) {
+		return 'Не удалось проверить вход.'
+	}
+
+	if (error.value?.statusCode === 401) {
+		return 'Сессия истекла. Войдите в Redmine ещё раз.'
+	}
+
+	if (error.value?.statusCode === 403) {
+		return 'Redmine запретил доступ к списку задач.'
+	}
 
 	return 'Не удалось загрузить задачи из Redmine.'
 })
 
+/** При ошибке входа повторяет запрос сессии, иначе обновляет оба списка задач и итог времени за день. */
 function reload() {
-	if (session.error.value) return session.refresh()
+	if (session.error.value) {
+		return session.refresh()
+	}
 
 	return refreshNuxtData(['my-issues', 'my-time-today'])
 }

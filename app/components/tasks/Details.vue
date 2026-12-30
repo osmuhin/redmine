@@ -68,9 +68,15 @@ const tabs = computed(() => [
 	{ value: 'related', label: `Связанные ${props.issue?.related.length ?? relatedTasks.length}` }
 ])
 
+/** Выбирает единицу по размеру файла в байтах. Килобайты округляет вверх, мегабайты показывает с точностью до десятых. */
 function fileSize(bytes: number) {
-	if (bytes < 1024) return bytes + ' Б'
-	if (bytes < 1024 * 1024) return Math.ceil(bytes / 1024) + ' КБ'
+	if (bytes < 1024) {
+		return bytes + ' Б'
+	}
+
+	if (bytes < 1024 * 1024) {
+		return Math.ceil(bytes / 1024) + ' КБ'
+	}
 
 	return (bytes / (1024 * 1024)).toLocaleString('ru-RU', { maximumFractionDigits: 1 }) + ' МБ'
 }

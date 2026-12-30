@@ -7,8 +7,14 @@ declare module 'h3' {
 	}
 }
 
+/**
+ * Открывает одно соединение SQLite на экземпляр Nitro, пропуская предварительную генерацию страниц.
+ * Передаёт соединение в `event.context.db` для каждого запроса и закрывает его при остановке сервера.
+ */
 export default defineNitroPlugin(nitro => {
-	if (import.meta.prerender) return
+	if (import.meta.prerender) {
+		return
+	}
 
 	const { db } = openDatabase()
 

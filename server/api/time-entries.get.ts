@@ -1,5 +1,9 @@
 import { defineRedmineHandler } from '#server/redmine/context'
 
+/**
+ * Проверяет календарную дату `YYYY-MM-DD` и загружает трудозатраты за этот день.
+ * Сверяет автора и дату каждой записи, суммирует часы и округляет общий итог до целых минут.
+ */
 export default defineRedmineHandler(async (client, event) => {
 	const { date } = getQuery(event)
 
@@ -11,11 +15,15 @@ export default defineRedmineHandler(async (client, event) => {
 	let hours = 0
 
 	for (const entry of entries) {
-		if (entry.user?.id !== client.userId || entry.spent_on !== date) continue
+		if (entry.user?.id !== client.userId || entry.spent_on !== date) {
+			continue
+		}
 
 		const value = typeof entry.hours === 'string' && entry.hours.trim() ? Number(entry.hours) : entry.hours
 
-		if (typeof value !== 'number' || !Number.isFinite(value)) throw createError({ statusCode: 502 })
+		if (typeof value !== 'number' || !Number.isFinite(value)) {
+			throw createError({ statusCode: 502 })
+		}
 
 		hours += value
 	}

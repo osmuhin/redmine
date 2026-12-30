@@ -8,6 +8,7 @@ import { Worker } from 'node:worker_threads'
 import { openDatabase } from '../server/database/sqlite.ts'
 import { migrations } from '../server/database/migrations.ts'
 
+/** Возвращает путь во вложенном каталоге для проверки создания БД и регистрирует очистку после теста. */
 function databasePath(t) {
 	const dir = mkdtempSync(join(tmpdir(), 'redmine-db-'))
 
@@ -16,6 +17,7 @@ function databasePath(t) {
 	return join(dir, 'nested', 'test.sqlite')
 }
 
+/** Создаёт SQLite в памяти с двумя пользователями и закрывает соединение после теста. */
 function memoryDatabase(t) {
 	const { db } = openDatabase(':memory:')
 
@@ -28,6 +30,7 @@ function memoryDatabase(t) {
 test('concurrent migration commands apply the schema once on a new file', async t => {
 	const path = databasePath(t)
 
+	/** Запускает команду миграций в отдельном потоке и возвращает её вывод для проверки конкурентного старта. */
 	async function run() {
 		const worker = new Worker(new URL('../scripts/migrate.mjs', import.meta.url), {
 			env: { SQLITE_PATH: path },
@@ -54,7 +57,9 @@ test('upgrading an existing file preserves data and reopening skips applied migr
 	const path = databasePath(t)
 	const first = openDatabase(path, migrations.slice(0, 1))
 
-	if (process.platform !== 'win32') assert.equal(statSync(path).mode & 0o077, 0)
+	if (process.platform !== 'win32') {
+		assert.equal(statSync(path).mode & 0o077, 0)
+	}
 
 	assert.deepEqual(first.applied, [migrations[0].name])
 	first.db.exec('INSERT INTO users (redmine_user_id) VALUES (42)')

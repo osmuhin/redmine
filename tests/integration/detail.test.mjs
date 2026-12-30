@@ -5,6 +5,7 @@ import { startFixture } from './redmine.mjs'
 test('Redmine issue detail through Nuxt', { timeout: 30000 }, async t => {
 	const { url, requests } = await startFixture(t)
 
+	/** Получает cookie через API входа для сравнения прав разных пользователей на одну задачу. */
 	async function signIn(login) {
 		const response = await fetch(url + '/api/auth/login', {
 			method: 'POST',
@@ -17,6 +18,7 @@ test('Redmine issue detail through Nuxt', { timeout: 30000 }, async t => {
 		return response.headers.get('set-cookie').split(';')[0]
 	}
 
+	/** Запрашивает карточку или вложение с заданной cookie и оставляет перенаправления видимыми для теста. */
 	function get(path, cookie = '') {
 		return fetch(url + '/api/issues/' + path, { headers: { cookie }, redirect: 'manual' })
 	}

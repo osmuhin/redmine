@@ -2,10 +2,15 @@ import { parse, type HTMLElement } from 'node-html-parser'
 import { RedmineError } from './transport.ts'
 import type { Journal } from './types.ts'
 
+/** Приводит переводы строк CRLF и CR к LF для сравнения текста формы с REST-историей. */
 export function normalize(text: string) {
 	return text.replace(/\r\n?/g, '\n')
 }
 
+/**
+ * Восстанавливает экранированные символы в HTML формы, которую Rails вставляет в вызов jQuery.
+ * Разбирает строку без выполнения JavaScript из ответа.
+ */
 function formHtml(source: string) {
 	const escapes: Record<string, string> = { n: '\n', r: '\r', t: '\t' }
 
@@ -18,6 +23,16 @@ function formHtml(source: string) {
 	})
 }
 
+/**
+ * Проверяет ID, адрес, метод и поля формы редактирования, затем собирает тело запроса для Rails.
+ * При сравнении текста учитывает дополнительный перевод строки в начале `textarea`.
+ *
+ * @param source - Ответ сервера с HTML формы или экранированной разметкой внутри JavaScript.
+ * @param action - Ожидаемый путь к записи с учётом подкаталога установки Redmine.
+ * @param current - Запись из REST для сверки исходного текста и приватности.
+ * @param text - Новый текст комментария.
+ * @throws RedmineError при неизвестной структуре формы (502) или изменении текста либо приватности (409).
+ */
 export function editFields(source: string, action: string, current: Journal, text: string) {
 	const html = parse(source.trimStart().startsWith('<form') ? source : formHtml(source))
 	const form = html.querySelector('form#journal-' + current.id + '-form')
@@ -50,6 +65,10 @@ export function editFields(source: string, action: string, current: Journal, tex
 	return body
 }
 
+/**
+ * Определяет права на правку и удаление по кнопкам внутри блока нужной записи.
+ * Сверяет путь и HTTP-метод. Для удаления дополнительно проверяет параметр с пустым текстом заметки.
+ */
 export function journalActions(change: HTMLElement, path: string) {
 	const controls = change.querySelector(':scope > div > .contextual')
 	const edit = controls?.querySelector('a.icon-edit[data-remote=true][data-method=get]')

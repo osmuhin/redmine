@@ -1,5 +1,9 @@
 import { positiveId, defineRedmineHandler } from '#server/redmine/context'
 
+/**
+ * Проверяет номера задачи и файла, затем получает от клиента поток доступного вложения.
+ * Отдаёт файл на скачивание с кодированным именем и запретом автоматического определения типа.
+ */
 export default defineRedmineHandler(async (client, event) => {
 	const id = positiveId(getRouterParam(event, 'id'))
 	const fileId = positiveId(getRouterParam(event, 'file'))

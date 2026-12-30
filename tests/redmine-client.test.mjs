@@ -5,12 +5,14 @@ import { createRedmineClient } from '../server/redmine/client.ts'
 
 const base = new URL('https://example.test/rm/')
 
+/** Возвращает HTTP-заголовки, после которых соединение оборвалось до чтения тела. */
 function interrupted(status) {
 	const stream = new ReadableStream({ start: controller => controller.error(new Error('interrupted')) })
 
 	return new Response(stream, { status })
 }
 
+/** Создаёт клиент с тестовой сессией и подменяет `fetch`, проверяя адрес каждого запроса и режим перенаправлений. */
 function client(t, handler, access = {}) {
 	const jar = new CookieJar()
 
@@ -221,6 +223,7 @@ test('a session storage failure after PUT preserves the upstream refusal or veri
 		return new Response(null, { status, headers: { 'set-cookie': 'sid=' + status + '; Path=/rm' } })
 	}, {
 		apiKey: undefined,
+		/** Имитирует недоступную SQLite после получения заголовков ответа. */
 		saveCookies() {
 			throw new Error('test storage failure')
 		}
@@ -292,6 +295,10 @@ for (const status of [200, 403]) {
 	})
 }
 
+/**
+ * Имитирует REST-историю, веб-форму Rails и смену cookies при работе с одним комментарием.
+ * Параметры сценария позволяют воспроизвести конфликт текста, отказ в доступе или потерю изменений.
+ */
 function journals(t, options = {}) {
 	const entry = { id: 8, user: { id: 42 }, notes: "First & <test>\n'second'", private_notes: !!options.private, details: options.details ?? [] }
 	const original = structuredClone(entry)
@@ -516,6 +523,7 @@ test('a real deletion requires an explicit, recognized delete action, not just e
 	assert.deepEqual(writes, [])
 })
 
+/** Открывает временную SQLite с отдельным ключом и возвращает операции над тестовыми сессиями. */
 async function sessionStore(t) {
 	const { randomBytes } = await import('node:crypto')
 	const { openDatabase } = await import('../server/database/sqlite.ts')
@@ -538,6 +546,7 @@ async function sessionStore(t) {
 	process.env.REDMINE_URL = base.href
 	process.env.AUTH_ENCRYPTION_KEY = randomBytes(32).toString('base64')
 
+	/** Сохраняет отдельные cookies и ключ тестового пользователя в SQLite и создаёт клиент по выданному токену. */
 	function login(id) {
 		const jar = new CookieJar()
 
@@ -622,6 +631,7 @@ test('web cookies persist encrypted across clients and stale responses cannot ov
 	assert.equal(readRedmineAccess(db, token), null)
 })
 
+/** Моделирует отправку приватного комментария и последующую сверку поля private_notes. */
 function privateComment(t, status, flag) {
 	let writes = 0
 	const entries = []

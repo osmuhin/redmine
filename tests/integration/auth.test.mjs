@@ -7,6 +7,7 @@ import { startFixture } from './redmine.mjs'
 test('Redmine password login through the built Nuxt server', { timeout: 30000 }, async t => {
 	const { url, database, sessions } = await startFixture(t)
 
+	/** Отправляет JSON в тестовый обработчик авторизации с заданными cookie и источником запроса. */
 	function post(path, body, cookie = '', origin = url) {
 		return fetch(url + '/api/auth/' + path, {
 			method: 'POST',
@@ -15,6 +16,7 @@ test('Redmine password login through the built Nuxt server', { timeout: 30000 },
 		})
 	}
 
+	/** Запрашивает профиль по cookie и проверяет, что ответ с данными сессии нельзя кешировать. */
 	async function session(cookie) {
 		const response = await fetch(url + '/api/auth/session', { headers: { cookie } })
 
@@ -23,6 +25,7 @@ test('Redmine password login through the built Nuxt server', { timeout: 30000 },
 		return response.json()
 	}
 
+	/** Входит под тестовой учётной записью, проверяет параметры выданной cookie и возвращает её для следующих запросов. */
 	async function signIn(login, previous) {
 		const response = await post('login', { login, password: ' pass+& ' }, previous)
 
@@ -110,6 +113,7 @@ test('Redmine password login through the built Nuxt server', { timeout: 30000 },
 	await t.test('the home page takes signed-in users to their tasks and still allows explicit reauthentication', async () => {
 		const cookie = await signIn('returning')
 
+		/** Открывает страницу с тестовой cookie без перехода по редиректу, чтобы проверить статус и адрес назначения. */
 		const open = (path, token) => fetch(url + path, { redirect: 'manual', headers: { cookie: token } })
 
 		const home = await open('/', cookie)
@@ -128,6 +132,7 @@ test('Redmine password login through the built Nuxt server', { timeout: 30000 },
 
 		t.after(() => db.close())
 
+		/** Вычисляет хеш токена из тестовой cookie для поиска нужной строки при проверке подмены сессии. */
 		const hash = cookie => createHash('sha256').update(cookie.split('=')[1]).digest()
 
 		db.prepare('UPDATE sessions SET encrypted_cookies = (SELECT encrypted_cookies FROM sessions WHERE token_hash = ?) WHERE token_hash = ?').run(hash(token), hash(other))

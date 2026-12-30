@@ -12,6 +12,7 @@ export class RedmineError extends Error {
 	statusCode: number
 	code: string
 
+	/** Сохраняет HTTP-статус и внутренний код причины без тела ответа Redmine. */
 	constructor(statusCode: number, code = 'redmine_error') {
 		super(code)
 		this.statusCode = statusCode
@@ -19,6 +20,7 @@ export class RedmineError extends Error {
 	}
 }
 
+/** Проверяет, что ID можно точно представить положительным целым числом и подставить в путь запроса. */
 export function validId(id: number) {
 	if (!Number.isSafeInteger(id) || id < 1) {
 		throw new RedmineError(400, 'invalid_id')
@@ -27,10 +29,12 @@ export function validId(id: number) {
 	return id
 }
 
+/** Освобождает ненужный поток. Его обрыв после получения заголовков не меняет известный HTTP-статус. */
 export async function discardBody(response: Response) {
 	await response.body?.cancel().catch(() => {})
 }
 
+/** Распознаёт HTML и XHTML независимо от регистра заголовка и параметра кодировки. */
 export function isHtml(type?: string | null) {
 	const mime = type?.split(';')[0]?.trim().toLowerCase()
 
@@ -49,10 +53,18 @@ interface RequestOptions {
 	web?: { referer?: string; csrf?: string; ajax?: boolean }
 }
 
+/**
+ * Создаёт HTTP-клиент для одной сессии Redmine.
+ * Восстанавливает изолированное хранилище cookies и использует его для последовательных веб-запросов.
+ */
 export function transport(access: Access) {
 	const { base, apiKey } = access
 	const jar = CookieJar.deserializeSync(access.cookies)
 
+	/**
+	 * Разрешает путь относительно каталога установки Redmine.
+	 * Отклоняет смену источника, выход за пределы каталога и адреса со встроенными реквизитами.
+	 */
 	function local(path: string) {
 		const url = new URL(path, base)
 
@@ -63,6 +75,14 @@ export function transport(access: Access) {
 		return url
 	}
 
+	/**
+	 * Отправляет один запрос на проверенный адрес без автоматических перенаправлений.
+	 * Для REST предпочитает персональный ключ. Обновляет cookies только при работе через веб-сессию.
+	 *
+	 * @param options - Параметры запроса. Поле `web` включает веб-сессию и при необходимости заголовки AJAX и CSRF.
+	 * @returns Успешный ответ с непрочитанным телом. Вызывающий код должен прочитать или закрыть поток.
+	 * @throws RedmineError при отказе Redmine, истечении веб-сессии, сетевой ошибке или отмене запроса.
+	 */
 	async function request(path: string, options: RequestOptions = {}) {
 		const url = local(path)
 		const { web, method, body, query, contentType, signal = AbortSignal.timeout(15000) } = options
@@ -153,6 +173,7 @@ export function transport(access: Access) {
 		return response
 	}
 
+	/** Разбирает тело ответа как JSON. Проверка структуры полученного объекта остаётся за вызывающим методом. */
 	async function json<T>(path: string, options: RequestOptions = {}): Promise<T> {
 		const response = await request(path, options)
 
@@ -161,6 +182,10 @@ export function transport(access: Access) {
 		})
 	}
 
+	/**
+	 * Выполняет REST-запись, для которой достаточно статуса ответа, и закрывает поток.
+	 * Принимает пустой ответ 204 и отклоняет HTML, который Redmine может вернуть при переходе ко входу.
+	 */
 	async function write(method: 'POST' | 'PUT' | 'DELETE', path: string, payload?: object) {
 		const response = await request(path, { method, contentType: 'application/json', body: payload ? JSON.stringify(payload) : undefined })
 
@@ -171,6 +196,13 @@ export function transport(access: Access) {
 		}
 	}
 
+	/**
+	 * Загружает коллекцию страницами по 100 записей до `total_count` и удаляет дубли по ID.
+	 * Сдвигает `offset` на фактическую длину страницы, поскольку Redmine может уменьшить лимит.
+	 *
+	 * @param signal - Общий сигнал отмены для всех страниц коллекции.
+	 * @throws RedmineError с кодом `invalid_page` при неверном смещении, некорректных данных или отсутствии прогресса.
+	 */
 	async function list<T extends { id: number }>(collection: Collection, filters: Params, path = collection + '.json', signal = AbortSignal.timeout(15000)) {
 		const rows = new Map<number, T>()
 		let offset = 0

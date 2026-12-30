@@ -5,6 +5,7 @@ import { startFixture } from './redmine.mjs'
 test('My issues in the built Nuxt app', { timeout: 30000 }, async t => {
 	const { url, requests, sessions } = await startFixture(t)
 
+	/** Авторизует тестового пользователя через Nuxt и возвращает cookie для запросов задач и времени. */
 	async function signIn(login) {
 		const response = await fetch(url + '/api/auth/login', {
 			method: 'POST',
@@ -17,6 +18,7 @@ test('My issues in the built Nuxt app', { timeout: 30000 }, async t => {
 		return response.headers.get('set-cookie').split(';')[0]
 	}
 
+	/** Запрашивает свои задачи с посторонними параметрами, чтобы проверить выбор фильтров на сервере. */
 	function mine(cookie = '') {
 		return fetch(url + '/api/issues?scope=mine&assigned_to_id=9&status_id=closed&key=ignored', { headers: { cookie } })
 	}
@@ -102,6 +104,7 @@ test('My issues in the built Nuxt app', { timeout: 30000 }, async t => {
 	await t.test('returns only total minutes for the current user and requested day', async () => {
 		const cookie = await signIn('hours')
 
+		/** Передаёт чужой ID в запросе времени и позволяет проверить, что сервер учитывает владельца сессии. */
 		const time = (date, token) => fetch(url + '/api/time-entries?date=' + date + '&user_id=43', { headers: { cookie: token } })
 
 		assert.equal((await time('2026-12-28', '')).status, 401)

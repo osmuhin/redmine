@@ -22,8 +22,14 @@ const { data: session } = useAuthSession()
 const pending = ref(false)
 const toast = useToastManager()
 
+/**
+ * Отправляет запрос выхода и блокирует повторные нажатия до ответа.
+ * При успехе очищает кеш сессии, задач и времени и открывает форму входа. При ошибке показывает уведомление.
+ */
 async function logout() {
-	if (pending.value) return
+	if (pending.value) {
+		return
+	}
 
 	pending.value = true
 
