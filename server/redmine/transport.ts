@@ -1,4 +1,5 @@
 import { CookieJar, type SerializedCookieJar } from 'tough-cookie'
+import { isPositiveId } from '#shared/utils/id'
 import { applyCookies, discardBody, isHtml, localUrl, readJson, RedmineError, send } from './http.ts'
 
 export interface Access {
@@ -11,7 +12,7 @@ export interface Access {
 
 /** Проверяет, что ID можно точно представить положительным целым числом и подставить в путь запроса. */
 export function validId(id: number) {
-	if (!Number.isSafeInteger(id) || id < 1) {
+	if (!isPositiveId(id)) {
 		throw new RedmineError(400, 'invalid_id')
 	}
 
@@ -176,7 +177,7 @@ export function transport(access: Access) {
 			const previousSize = rows.size
 
 			for (const item of items) {
-				if (!Number.isSafeInteger(item?.id) || item.id < 1) {
+				if (!isPositiveId(item?.id)) {
 					throw new RedmineError(502, 'invalid_page')
 				}
 

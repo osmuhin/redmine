@@ -385,6 +385,45 @@ for (const [step, status] of [['loginStatus', 403], ['basicStatus', 401], ['basi
 	})
 }
 
+test('inactive credentials allow password confirmation but block API access and automatic login', async t => {
+	const { db, linked, get, start, post } = await setup(t)
+	const current = await linked()
+
+	db.exec("UPDATE redmine_credentials SET status = 'reauth_required'")
+	assert.equal((await get('/api/issues?scope=mine', current)).status, 401)
+
+	const finish = await start()
+
+	assert.equal((await finish('101')).headers.get('location'), '/login/yandex/link-account')
+
+	const confirmed = await post('reauth', { userId: 42, password }, current)
+
+	assert.equal(confirmed.status, 204)
+	assert.equal((await get('/api/issues?scope=mine', cookie(confirmed))).status, 200)
+})
+
+test('unreadable credentials keep the Yandex binding and require a fresh Redmine login', async t => {
+	const { db, linked, get, start, post, sessions } = await setup(t)
+	const current = await linked()
+
+	db.exec("UPDATE redmine_credentials SET encrypted_data = x'00'")
+	assert.equal((await get('/api/issues?scope=mine', current)).status, 401)
+	assert.equal((await post('reauth', { userId: 42, password }, current)).status, 401)
+
+	const finish = await start()
+	const response = await finish('101')
+
+	assert.equal(response.headers.get('location'), '/login/yandex/link-account')
+	assert.equal(sessions.size, 1)
+
+	const flow = cookie(response, 'yandex_flow')
+	const { reference, reauth } = await (await get('/api/auth/yandex/pending', flow)).json()
+
+	assert.equal(reauth, true)
+	assert.equal((await post('yandex/confirm', { login: 'another', password, reference }, flow)).status, 409)
+	assert.equal((await post('yandex/confirm', { login: 'first', password, reference }, flow)).status, 200)
+})
+
 test('a temporary Redmine error leaves automatic login available', async t => {
 	const { linked, start, auth } = await setup(t)
 

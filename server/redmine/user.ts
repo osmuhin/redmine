@@ -1,4 +1,5 @@
 import type { HTMLElement } from 'node-html-parser'
+import { isPositiveId, parsePositiveId } from '#shared/utils/id'
 import { localUrl, RedmineError } from './http.ts'
 
 export const currentUserPath = 'users/current.json'
@@ -22,9 +23,9 @@ export function getWebUserId(html: HTMLElement, base: URL) {
 	}
 
 	const path = localUrl(base, href).pathname.slice(base.pathname.length)
-	const id = Number(path.match(/^users\/([1-9]\d*)\/?$/)?.[1])
+	const id = parsePositiveId(path.match(/^users\/([^/]+)\/?$/)?.[1])
 
-	if (!Number.isSafeInteger(id)) {
+	if (id === undefined) {
 		throw new RedmineError(502, 'invalid_response')
 	}
 
@@ -35,7 +36,7 @@ export function getWebUserId(html: HTMLElement, base: URL) {
 export function parseCurrentUser(data: CurrentUserResponse) {
 	const user = data?.user
 
-	if (!user || !Number.isSafeInteger(user.id) || user.id < 1) {
+	if (!user || !isPositiveId(user.id)) {
 		throw new RedmineError(502, 'invalid_response')
 	}
 

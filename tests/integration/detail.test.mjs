@@ -27,8 +27,21 @@ test('Redmine issue detail through Nuxt', { timeout: 30000 }, async t => {
 
 	await t.test('rejects guests and invalid IDs before sending anything upstream', async () => {
 		assert.equal((await get('1842')).status, 401)
-		for (const id of ['0', '1e2', '1.0', 'oops', '9007199254740992']) assert.equal((await get(id, cookie)).status, 400)
+
+		for (const id of ['0', '01', '1e2', '1.0', 'oops', '9007199254740992']) {
+			assert.equal((await get(id, cookie)).status, 400)
+			assert.equal((await get('1842/attachments/' + id, cookie)).status, 400)
+		}
+
 		assert.equal(requests.length, 0)
+	})
+
+	await t.test('the Nuxt task route accepts canonical numbers and rejects invalid IDs', async () => {
+		assert.equal((await fetch(url + '/tasks/1842')).status, 200)
+
+		for (const id of ['01', '0', '1e2', '9007199254740992']) {
+			assert.equal((await fetch(url + '/tasks/' + id)).status, 404)
+		}
 	})
 
 	await t.test('reads the actual 1842 and only returns display fields', async () => {

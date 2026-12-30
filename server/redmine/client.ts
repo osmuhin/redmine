@@ -1,3 +1,4 @@
+import { isPositiveId } from '#shared/utils/id'
 import { commentClient } from './comments.ts'
 import { discardBody, isHtml, RedmineError } from './http.ts'
 import { transport, validId, type Access } from './transport.ts'
@@ -11,7 +12,7 @@ import { currentUserPath, parseCurrentUser } from './user.ts'
  * @throws RedmineError с кодом `invalid_response`, если объект отсутствует или ID не совпадает.
  */
 function resource<T extends { id: number }>(item: T | undefined, id?: number) {
-	if (!item || !Number.isSafeInteger(item.id) || item.id < 1 || (id !== undefined && item.id !== id)) {
+	if (!item || !isPositiveId(item.id) || (id !== undefined && item.id !== id)) {
 		throw new RedmineError(502, 'invalid_response')
 	}
 

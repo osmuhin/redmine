@@ -2,6 +2,9 @@
 	"name": "redmine",
 	"type": "module",
 	"private": true,
+	"imports": {
+		"#shared/*": "./shared/*.ts"
+	},
 	"scripts": {
 		"format": "node format-client.mjs",
 		"format:check": "node format-client.mjs --check",

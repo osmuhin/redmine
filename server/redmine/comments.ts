@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from 'node:util'
 import { parse } from 'node-html-parser'
+import { parsePositiveId } from '#shared/utils/id'
 import { discardBody, localUrl, RedmineError } from './http.ts'
 import { editFields, journalActions, normalize } from './journal-form.ts'
 import { validId, type Transport } from './transport.ts'
@@ -156,9 +157,9 @@ export function commentClient(http: Transport, userId: number, getIssue: (id: nu
 		const prefix = localUrl(http.base, 'journals/').pathname
 
 		for (const change of html.querySelectorAll('.journal[id^=change-]')) {
-			const key = Number(change.id.slice('change-'.length))
+			const key = parsePositiveId(change.id.slice('change-'.length))
 
-			if (Number.isSafeInteger(key) && key > 0 && change.id === 'change-' + key) {
+			if (key !== undefined) {
 				entries.set(key, journalActions(change, prefix + key))
 			}
 		}

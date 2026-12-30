@@ -1,4 +1,5 @@
 import type { H3Event } from 'h3'
+import { parsePositiveId } from '#shared/utils/id'
 import { sessionCookie } from '#server/auth/http'
 import { readRedmineAccess } from '#server/auth/sessions'
 import { createRedmineClient, type RedmineClient } from './client'
@@ -42,9 +43,11 @@ export function defineRedmineHandler<T>(handler: (client: RedmineClient, event: 
 
 /** Разбирает параметр маршрута как положительный десятичный ID без ведущих нулей. При ошибке возвращает HTTP 400. */
 export function positiveId(value: string | undefined) {
-	if (!value || !/^[1-9]\d*$/.test(value) || !Number.isSafeInteger(Number(value))) {
+	const id = parsePositiveId(value)
+
+	if (id === undefined) {
 		throw createError({ statusCode: 400 })
 	}
 
-	return Number(value)
+	return id
 }

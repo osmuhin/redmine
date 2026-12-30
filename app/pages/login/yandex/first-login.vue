@@ -45,7 +45,7 @@
 
 import { toTypedSchema } from '@vee-validate/yup'
 import { object, string } from 'yup'
-import { issueNumber, taskDestination } from '#shared/auth'
+import { taskDestination } from '#shared/auth'
 
 definePageMeta({ alias: '/profile/sign-in' })
 useHead({ title: 'Способы входа · Яндекс ID' })
@@ -56,7 +56,7 @@ if (import.meta.server) {
 
 const route = useRoute()
 const { start, error, needsPassword, handleError } = useYandexAuth()
-const destination = taskDestination(issueNumber(route.query.issue))
+const destination = taskDestination(route.query.issue)
 const { data: session } = await useFetch('/api/auth/session', { key: 'yandex-session', retry: 0 })
 
 if (!session.value?.user) {

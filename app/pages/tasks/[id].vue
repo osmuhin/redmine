@@ -84,13 +84,13 @@
 
 <script setup lang="ts">
 
+import { parsePositiveId } from '#shared/utils/id'
 import { task1842 } from '~/data/tasks'
 
 definePageMeta({
 	/** Использует путь как ключ страницы, чтобы при переходе к другой задаче создать карточку заново. */
 	key: route => route.path,
-	/** Допускает в маршруте только положительный целочисленный ID без ведущих нулей и потери точности. */
-	validate: route => /^[1-9]\d*$/.test(String(route.params.id)) && Number.isSafeInteger(Number(route.params.id))
+	validate: route => parsePositiveId(route.params.id) !== undefined
 })
 
 const id = Number(useRoute().params.id)

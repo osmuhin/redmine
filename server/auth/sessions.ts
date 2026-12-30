@@ -277,17 +277,37 @@ export function readSession(db: DatabaseSync, token?: string) {
 	return { ...session, linked: !!row.yandex_id, method: row.method, needsPassword } as const
 }
 
-export function redmineLogin(db: DatabaseSync, id: number) {
-	const row = db.prepare(`
-		SELECT encrypted_data FROM redmine_credentials JOIN users ON users.id = user_id
-		WHERE redmine_user_id = ? AND key_version = ?
-	`).get(id, keyVersion)
+function credentialsById(db: DatabaseSync, id: number) {
+	return db.prepare(`
+		SELECT encrypted_data, key_version, status FROM redmine_credentials JOIN users ON users.id = user_id
+		WHERE redmine_user_id = ?
+	`).get(id)
+}
 
-	if (!(row?.encrypted_data instanceof Uint8Array)) {
+/** Сохраняем исходную запись для проверки, что реквизиты не сменились во время автовхода. */
+function decryptCredentials(id: number, row: Record<string, SQLOutputValue> | undefined) {
+	if (row?.key_version !== keyVersion || !(row.encrypted_data instanceof Uint8Array)) {
+		return null
+	}
+
+	try {
+		const credentials = unseal<StoredCredentials>(authConfig(), 'credentials:' + id, row.encrypted_data)
+
+		return { credentials, saved: row.encrypted_data }
+	} catch {
+		return null
+	}
+}
+
+/** Для ручного подтверждения пароля логин нужен и при статусе reauth_required. */
+export function redmineLogin(db: DatabaseSync, id: number) {
+	const stored = decryptCredentials(id, credentialsById(db, id))
+
+	if (!stored) {
 		throw createError({ statusCode: 401 })
 	}
 
-	return unseal<StoredCredentials>(authConfig(), 'credentials:' + id, row.encrypted_data).login
+	return stored.credentials.login
 }
 
 export function yandexAccount(db: DatabaseSync, yandexId: string) {
@@ -301,14 +321,13 @@ export function yandexAccount(db: DatabaseSync, yandexId: string) {
 	}
 
 	const id = Number(row.redmine_user_id)
+	const stored = row.status === 'active' ? decryptCredentials(id, row) : null
 
-	if (row.status === 'active' && row.key_version === keyVersion && row.encrypted_data instanceof Uint8Array) {
-		const credentials = unseal<StoredCredentials>(authConfig(), 'credentials:' + id, row.encrypted_data)
-
-		return { id, saved: row.encrypted_data, credentials }
+	if (!stored) {
+		return { id }
 	}
 
-	return { id }
+	return { id, credentials: stored.credentials, saved: stored.saved }
 }
 
 /**
@@ -323,22 +342,15 @@ export function readRedmineAccess(db: DatabaseSync, token?: string) {
 		return null
 	}
 
-	const row = db.prepare(`
-		SELECT encrypted_data FROM redmine_credentials JOIN users ON users.id = user_id
-		WHERE redmine_user_id = ? AND key_version = ? AND status = 'active'
-	`).get(session.user.id, keyVersion)
+	const userId = session.user.id
+	const row = credentialsById(db, userId)
+	const stored = row?.status === 'active' ? decryptCredentials(userId, row) : null
 
-	if (!(row?.encrypted_data instanceof Uint8Array)) {
+	if (!stored) {
 		return null
 	}
 
-	try {
-		const { apiKey } = unseal<{ apiKey?: string }>(authConfig(), 'credentials:' + session.user.id, row.encrypted_data)
-
-		return { base: session.base, cookies: session.cookies, saveCookies: session.saveCookies, apiKey, userId: session.user.id }
-	} catch {
-		return null
-	}
+	return { base: session.base, cookies: session.cookies, saveCookies: session.saveCookies, apiKey: stored.credentials.apiKey, userId }
 }
 
 /** Удаляет по хешу токена одну локальную сессию, сохраняя реквизиты и остальные входы пользователя. */
