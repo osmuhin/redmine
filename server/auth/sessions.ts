@@ -3,6 +3,7 @@ import type { DatabaseSync, SQLOutputValue } from 'node:sqlite'
 import type { Credentials, loginRedmine, WebSession } from './redmine.ts'
 
 export const sessionLifetime = 7 * 24 * 60 * 60
+const passwordConfirmationLifetime = 15 * 60
 const keyVersion = 1
 
 export function authConfig() {
@@ -67,7 +68,7 @@ export function linkYandex(db: DatabaseSync, id: number, yandexId: string) {
 	}
 }
 
-export type YandexGrant = {
+type YandexGrant = {
 	yandexId: string
 	session: string | null
 } & (
@@ -75,10 +76,25 @@ export type YandexGrant = {
 	| { mode: 'auto'; redmineId: number; saved: Uint8Array }
 )
 
+export type SignInGrant = YandexGrant | {
+	mode: 'reauth'
+	session: string
+	redmineId: number
+	method: 'redmine' | 'yandex'
+}
+
 // Пока Redmine проверял пароль, пользователь мог выйти, отключить Яндекс или обновить реквизиты.
-function confirmYandex(db: DatabaseSync, id: number, grant: YandexGrant) {
+function confirmGrant(db: DatabaseSync, id: number, grant: SignInGrant) {
 	if (grant.session && !db.prepare('SELECT 1 FROM sessions WHERE token_hash = ? AND expires_at > unixepoch()').get(Buffer.from(grant.session, 'hex'))) {
 		throw createError({ statusCode: 410 })
+	}
+
+	if (grant.mode === 'reauth') {
+		if (grant.redmineId !== id) {
+			throw createError({ statusCode: 409 })
+		}
+
+		return
 	}
 
 	if (grant.mode === 'confirm') {
@@ -107,19 +123,22 @@ function confirmYandex(db: DatabaseSync, id: number, grant: YandexGrant) {
 
 export type StoredCredentials = Credentials & { apiKey?: string }
 
-export function createSession(db: DatabaseSync, config: Config, credentials: StoredCredentials, login: Awaited<ReturnType<typeof loginRedmine>>, previous?: string, yandex?: YandexGrant) {
+export function createSession(db: DatabaseSync, config: Config, credentials: StoredCredentials, login: Awaited<ReturnType<typeof loginRedmine>>, previous?: string, grant?: SignInGrant) {
 	const token = randomBytes(32).toString('base64url')
 	const hash = tokenHash(token)
 	const { id, name } = login.user
-	const cookies = seal(config, 'session:' + id + ':' + hash.toString('hex'), { name, cookies: login.cookies })
+	// После подтверждения сессии Яндекса по-прежнему отзываются при отключении привязки.
+	const method = grant?.mode === 'reauth' ? grant.method : grant ? 'yandex' : 'redmine'
+	const passwordConfirmed = grant?.mode !== 'auto'
+	const cookies = seal(config, 'session:' + id + ':' + hash.toString('hex'), { name, cookies: login.cookies, passwordConfirmed })
 
 	db.exec('BEGIN IMMEDIATE')
 
 	try {
 		db.prepare('INSERT INTO users (redmine_user_id) VALUES (?) ON CONFLICT DO NOTHING').run(id)
 
-		if (yandex) {
-			confirmYandex(db, id, yandex)
+		if (grant) {
+			confirmGrant(db, id, grant)
 		}
 
 		const user = db.prepare('SELECT id, yandex_id, yandex_prompted_at FROM users WHERE redmine_user_id = ?').get(id)
@@ -131,7 +150,7 @@ export function createSession(db: DatabaseSync, config: Config, credentials: Sto
 
 		// Автовход использует сохранённый пароль. Повторное шифрование тех же данных
 		// изменило бы encrypted_data и прервало параллельный вход с другого устройства.
-		if (yandex?.mode !== 'auto' || credentials.apiKey !== login.apiKey) {
+		if (passwordConfirmed || credentials.apiKey !== login.apiKey) {
 			const secrets = seal(config, 'credentials:' + id, { ...credentials, apiKey: login.apiKey })
 
 			db.prepare(`
@@ -149,7 +168,7 @@ export function createSession(db: DatabaseSync, config: Config, credentials: Sto
 		db.prepare(`
 			INSERT INTO sessions (token_hash, user_id, method, expires_at, encrypted_cookies, key_version)
 			VALUES (?, ?, ?, unixepoch() + ?, ?, ?)
-		`).run(hash, userId, yandex ? 'yandex' : 'redmine', sessionLifetime, cookies, keyVersion)
+		`).run(hash, userId, method, sessionLifetime, cookies, keyVersion)
 
 		db.exec('COMMIT')
 
@@ -171,9 +190,9 @@ export function readWebSession(id: number, row: Record<string, SQLOutputValue>) 
 	try {
 		const config = authConfig()
 		const binding = Buffer.from(row.token_hash).toString('hex')
-		const { name, cookies } = unseal<WebSession>(config, 'session:' + id + ':' + binding, row.encrypted_cookies)
+		const { name, cookies, passwordConfirmed } = unseal<WebSession & { passwordConfirmed?: boolean }>(config, 'session:' + id + ':' + binding, row.encrypted_cookies)
 
-		return { user: { id, name }, cookies, base: config.base, binding }
+		return { user: { id, name }, cookies, base: config.base, binding, passwordConfirmed }
 	} catch {
 		return null
 	}
@@ -185,10 +204,11 @@ export function readSession(db: DatabaseSync, token?: string) {
 	}
 
 	const row = db.prepare(`
-		SELECT users.redmine_user_id, users.yandex_id, sessions.method, token_hash, encrypted_cookies, key_version
+		SELECT users.redmine_user_id, users.yandex_id, sessions.method, token_hash, encrypted_cookies, key_version,
+			sessions.created_at > unixepoch() - ? AS recent
 		FROM sessions JOIN users ON users.id = sessions.user_id
 		WHERE token_hash = ? AND expires_at > unixepoch()
-	`).get(tokenHash(token))
+	`).get(passwordConfirmationLifetime, tokenHash(token))
 
 	if (!row) {
 		return null
@@ -196,7 +216,27 @@ export function readSession(db: DatabaseSync, token?: string) {
 
 	const session = readWebSession(Number(row.redmine_user_id), row)
 
-	return session && { ...session, linked: !!row.yandex_id, method: row.method }
+	if (!session || (row.method !== 'redmine' && row.method !== 'yandex')) {
+		return null
+	}
+
+	// У старых сессий Яндекса неизвестно, вводил ли пользователь пароль.
+	const needsPassword = !row.recent || (row.method === 'yandex' && !session.passwordConfirmed)
+
+	return { ...session, linked: !!row.yandex_id, method: row.method, needsPassword } as const
+}
+
+export function redmineLogin(db: DatabaseSync, id: number) {
+	const row = db.prepare(`
+		SELECT encrypted_data FROM redmine_credentials JOIN users ON users.id = user_id
+		WHERE redmine_user_id = ? AND key_version = ?
+	`).get(id, keyVersion)
+
+	if (!(row?.encrypted_data instanceof Uint8Array)) {
+		throw createError({ statusCode: 401 })
+	}
+
+	return unseal<StoredCredentials>(authConfig(), 'credentials:' + id, row.encrypted_data).login
 }
 
 export function yandexAccount(db: DatabaseSync, yandexId: string) {

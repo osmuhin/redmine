@@ -25,7 +25,7 @@ export default defineEventHandler(async event => {
 		}
 
 		if (flow.mode === 'link') {
-			back = '/login/yandex/first-login'
+			back = flow.fromProfile ? '/profile/sign-in' : '/login/yandex/first-login'
 		}
 
 		if (flow.issue) {
@@ -51,6 +51,10 @@ export default defineEventHandler(async event => {
 		if (flow.mode === 'link') {
 			if (!session) {
 				return fail('expired')
+			}
+
+			if (session.needsPassword) {
+				return fail('reauth')
 			}
 
 			linkYandex(db, session.user.id, yandexId)

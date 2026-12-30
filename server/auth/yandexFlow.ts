@@ -13,7 +13,7 @@ type Flow = {
 	session: string | null
 }
 
-type Authorization = Flow & { mode: 'login' | 'link'; verifier: string }
+type Authorization = Flow & { mode: 'login' | 'link'; verifier: string; fromProfile: boolean }
 type Pending = Flow & { yandexId: string; login: string; redmineId: number | null }
 type NewFlow = (Authorization & { state: string }) | (Pending & { state: null })
 

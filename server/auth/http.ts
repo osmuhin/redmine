@@ -27,6 +27,16 @@ export function requireProfileSession(event: H3Event, userId: unknown) {
 	return session
 }
 
+export function requireRecentPassword(event: H3Event, userId: unknown) {
+	const session = requireProfileSession(event, userId)
+
+	if (session.needsPassword) {
+		throw createError({ statusCode: 428 })
+	}
+
+	return session
+}
+
 export function requireAuthPost(event: H3Event) {
 	setResponseHeader(event, 'Cache-Control', 'no-store')
 

@@ -1,6 +1,7 @@
 <template>
 	<div class="credentials">
 		<UiInput
+			v-if="!passwordOnly"
 			v-model="login"
 			v-bind="loginProps"
 			label="Логин"
@@ -14,10 +15,10 @@
 		/>
 
 		<UiInput
-			class="mt-6"
 			v-model="password"
 			v-bind="passwordProps"
-			label="Пароль"
+			:class="{ 'mt-6': !passwordOnly }"
+			:label="passwordOnly ? 'Пароль Redmine' : 'Пароль'"
 			:type="showPassword ? 'text' : 'password'"
 			placeholder="Введите пароль"
 			autocomplete="current-password"
@@ -44,6 +45,7 @@
 defineProps<{
 	loginProps?: { error?: string }
 	passwordProps?: { error?: string }
+	passwordOnly?: boolean
 	busy?: boolean
 }>()
 

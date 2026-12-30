@@ -13,16 +13,25 @@
 			</p>
 		</div>
 
-		<div class="mt-6 compact-landscape:mt-0">
+		<form class="mt-6 compact-landscape:mt-0" ref="form" method="post" novalidate @submit.prevent="!busy && (needsPassword ? submit() : save('change'))">
+			<AuthCredentials
+				class="mb-5 text-left"
+				v-if="needsPassword"
+				v-model:password="password"
+				:password-props
+				password-only
+				:busy
+			/>
+
 			<UiAlert class="mb-4 text-left" type="error" :show="!!error">{{ error }}</UiAlert>
 
-			<UiButton class="w-full" v-if="linked" variant="danger" size="lg" :loading="saving" @click="finish">Отключить Яндекс ID</UiButton>
-			<AuthYandexButton v-else :loading="busy" :disabled="saving" @click="start('link', userId)">Подключить Яндекс ID</AuthYandexButton>
+			<UiButton class="w-full" v-if="linked" type="submit" variant="danger" size="lg" :loading="busy">Отключить Яндекс ID</UiButton>
+			<AuthYandexButton v-else type="submit" :loading="busy">Подключить Яндекс ID</AuthYandexButton>
 
-			<UiButton class="mt-2.5 min-h-11 w-full text-[15px]" variant="text" :disabled="busy || saving" @click="prompt ? finish() : navigateTo(destination)">
+			<UiButton class="mt-2.5 min-h-11 w-full text-[15px]" type="button" variant="text" :disabled="busy" @click="prompt ? save('skip') : navigateTo(destination)">
 				{{ prompt ? 'Пропустить' : 'Вернуться к задачам' }}
 			</UiButton>
-		</div>
+		</form>
 
 		<template v-if="prompt" #footer>
 			<p class="mt-5 max-w-sm text-center text-sm leading-[21px] text-balance text-secondary compact-landscape:mt-3 compact-landscape:leading-5">
@@ -34,6 +43,8 @@
 
 <script setup lang="ts">
 
+import { toTypedSchema } from '@vee-validate/yup'
+import { object, string } from 'yup'
 import { issueNumber, taskDestination } from '#shared/auth'
 
 definePageMeta({ alias: '/profile/sign-in' })
@@ -44,7 +55,7 @@ if (import.meta.server) {
 }
 
 const route = useRoute()
-const { start, busy, error } = useYandexAuth()
+const { start, error, needsPassword, handleError } = useYandexAuth()
 const destination = taskDestination(issueNumber(route.query.issue))
 const { data: session } = await useFetch('/api/auth/session', { key: 'yandex-session', retry: 0 })
 
@@ -57,9 +68,37 @@ if (!session.value?.user) {
 const userId = session.value?.user?.id
 const linked = session.value?.yandex?.linked
 const prompt = !linked && route.path === '/login/yandex/first-login'
+const form = useTemplateRef('form')
 const saving = ref(false)
 
-async function finish() {
+needsPassword.value = !!session.value?.yandex?.needsPassword
+
+if (route.query.yandex === 'cancelled') {
+	error.value = 'Подключение Яндекс ID отменено.'
+}
+
+const { defineField, handleSubmit, isSubmitting, setFieldError, resetForm } = useAppForm<{ password: string }>({
+	initialValues: { password: '' },
+	validationSchema: toTypedSchema(object({ password: string().required('Введите пароль Redmine').max(4096, 'Слишком длинный пароль') }))
+})
+
+const [password, passwordProps] = defineField('password')
+
+const busy = computed(() => saving.value || isSubmitting.value)
+
+const submit = handleSubmit(values => save('change', values.password), focusPassword)
+
+function focusPassword() {
+	form.value?.querySelector<HTMLInputElement>('input[autocomplete="current-password"]')?.focus()
+}
+
+watch(needsPassword, required => {
+	if (required) {
+		focusPassword()
+	}
+}, { flush: 'post' })
+
+async function save(action: 'change' | 'skip', confirmation?: string) {
 	if (saving.value) {
 		return
 	}
@@ -70,27 +109,35 @@ async function finish() {
 	try {
 		const options = { method: 'POST' as const, body: { userId }, retry: 0 }
 
-		if (linked) {
-			const { signedOut } = await $fetch('/api/auth/yandex/unlink', options)
-
-			clearAuthData()
-
-			if (signedOut) {
-				return navigateTo('/login', { replace: true })
-			}
-		} else {
+		if (action === 'skip') {
 			await $fetch('/api/auth/yandex/skip', options)
+
+			return navigateTo(destination, { replace: true })
 		}
 
-		await navigateTo(destination, { replace: true })
+		if (confirmation) {
+			await $fetch('/api/auth/reauth', { ...options, body: { userId, password: confirmation } })
+			resetForm()
+			needsPassword.value = false
+		}
+
+		if (!linked) {
+			return await start('link', userId)
+		}
+
+		const { signedOut } = await $fetch('/api/auth/yandex/unlink', options)
+
+		clearAuthData()
+		await navigateTo(signedOut ? '/login' : destination, { replace: true })
 	} catch (cause) {
 		const status = authErrorStatus(cause)
 
-		if (status === 401) {
-			return navigateTo('/login', { replace: true })
+		if (status === 422) {
+			setFieldError('password', 'Неверный пароль Redmine.')
+			focusPassword()
+		} else {
+			return handleError(status, 'Не удалось сохранить выбор. Попробуйте ещё раз.')
 		}
-
-		error.value = status === 409 ? 'Настройки входа изменились. Обновите страницу.' : 'Не удалось сохранить выбор. Попробуйте ещё раз.'
 	} finally {
 		saving.value = false
 	}

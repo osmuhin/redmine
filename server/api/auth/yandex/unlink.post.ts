@@ -1,5 +1,5 @@
 import type { SQLOutputValue } from 'node:sqlite'
-import { readAuthBody, requireAuthPost, requireProfileSession, sessionCookie } from '../../../auth/http'
+import { readAuthBody, requireAuthPost, requireRecentPassword, sessionCookie } from '../../../auth/http'
 import { logoutRedmine } from '../../../auth/redmine'
 import { readWebSession } from '../../../auth/sessions'
 import { clearFlow } from '../../../auth/yandexFlow'
@@ -7,7 +7,7 @@ import { clearFlow } from '../../../auth/yandexFlow'
 export default defineEventHandler(async event => {
 	const { options } = requireAuthPost(event)
 	const body = await readAuthBody<{ userId?: unknown }>(event)
-	const session = requireProfileSession(event, body?.userId)
+	const session = requireRecentPassword(event, body?.userId)
 	const db = event.context.db
 	let revoked: Record<string, SQLOutputValue>[]
 

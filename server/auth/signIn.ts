@@ -1,10 +1,10 @@
 import type { H3Event } from 'h3'
 import { limitLogins, sessionCookie, type cookieOptions } from './http'
 import { loginRedmine, logoutRedmine, RedmineError } from './redmine'
-import { authConfig, createSession, readSession, sessionLifetime, type StoredCredentials, type YandexGrant } from './sessions'
+import { authConfig, createSession, readSession, sessionLifetime, type StoredCredentials, type SignInGrant } from './sessions'
 import { clearFlow } from './yandexFlow'
 
-export async function signIn(event: H3Event, options: ReturnType<typeof cookieOptions>, credentials: StoredCredentials, yandex?: YandexGrant) {
+export async function signIn(event: H3Event, options: ReturnType<typeof cookieOptions>, credentials: StoredCredentials, grant?: SignInGrant) {
 	limitLogins(event, credentials.login)
 
 	let config
@@ -26,7 +26,7 @@ export async function signIn(event: H3Event, options: ReturnType<typeof cookieOp
 	let session
 
 	try {
-		session = createSession(db, config, credentials, login, previous, yandex)
+		session = createSession(db, config, credentials, login, previous, grant)
 	} catch (error) {
 		await logoutRedmine(config.base, login.cookies).catch(() => {})
 		throw error

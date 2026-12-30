@@ -25,9 +25,9 @@ async function setup(t) {
 
 	const session = async token => (await get('/api/auth/session', token)).json()
 
-	async function start(mode = 'login', current = '', issue = '123') {
+	async function start(mode = 'login', current = '', issue = '123', source) {
 		const userId = mode === 'link' ? (await session(current)).user.id : undefined
-		const response = await post('yandex/start', { mode, issue, userId }, current)
+		const response = await post('yandex/start', { mode, issue, userId, source }, current)
 
 		assert.equal(response.status, 200)
 		assert.match(response.headers.get('cache-control'), /no-store/)
@@ -159,6 +159,101 @@ test('password login, skip, authenticated link, automatic login and revocation',
 	assert.equal((await session(auto)).user, null)
 	assert.equal((await session(second)).yandex.linked, false)
 	assert.equal((await session(second)).user.id, 42)
+})
+
+test('cancelling a link returns to the original screen and keeps the issue', async t => {
+	const { post, start, get } = await setup(t)
+	const token = cookie(await post('login', { login: 'first', password }))
+
+	for (const [source, path, label] of [
+		['profile', '/profile/sign-in', 'Вернуться к задачам'],
+		['first-login', '/login/yandex/first-login', 'Пропустить'],
+		['https://other.invalid/', '/login/yandex/first-login', 'Пропустить']
+	]) {
+		const finish = await start('link', token, '42', source)
+		const location = (await finish(null)).headers.get('location')
+
+		assert.equal(location, path + '?yandex=cancelled&issue=42')
+		assert.ok((await (await get(location, token)).text()).includes(label))
+	}
+})
+
+test('password confirmation lasts 15 minutes on this device and is checked again after OAuth', async t => {
+	const { post, start, session, db, sessions, outdated } = await setup(t)
+	const current = cookie(await post('login', { login: 'first', password }))
+	const other = cookie(await post('login', { login: 'first', password }))
+
+	db.exec('UPDATE sessions SET created_at = unixepoch() - 840')
+	assert.equal((await session(current)).yandex.needsPassword, false)
+
+	const finish = await start('link', current, '123', 'profile')
+
+	db.exec('UPDATE sessions SET created_at = unixepoch() - 900')
+	assert.equal((await finish('101')).headers.get('location'), '/profile/sign-in?yandex=reauth&issue=123')
+	assert.equal((await session(current)).yandex.linked, false)
+	assert.equal((await session(current)).yandex.needsPassword, true)
+	assert.equal((await post('yandex/start', { mode: 'link', userId: 42 }, current)).status, 428)
+	assert.equal((await post('yandex/skip', { userId: 42 }, current)).status, 204)
+
+	assert.equal((await post('reauth', { userId: 42, password })).status, 401)
+	assert.equal((await post('reauth', { userId: 42, password }, current, 'https://other.invalid')).status, 403)
+	assert.equal((await post('reauth', { userId: 43, password }, current)).status, 409)
+	assert.equal((await post('reauth', { userId: 42, password: 'bad' }, current)).status, 422)
+
+	// Redmine мог сменить пароль после входа. Совпадения с сохранённым паролем недостаточно.
+	outdated.add('first')
+	assert.equal((await post('reauth', { userId: 42, password }, current)).status, 422)
+	assert.equal((await session(current)).yandex.needsPassword, true)
+	outdated.clear()
+
+	const response = await post('reauth', { userId: 42, password }, current)
+	const renewed = cookie(response)
+
+	assert.equal(response.status, 204)
+	assert.ok(renewed && renewed !== current)
+	assert.equal((await session(current)).user, null)
+	assert.equal((await session(renewed)).yandex.needsPassword, false)
+	assert.equal((await session(other)).yandex.needsPassword, true)
+	assert.equal(sessions.size, 2)
+
+	const link = await start('link', renewed)
+
+	assert.equal((await link('101')).headers.get('location'), '/tasks/123')
+	assert.equal((await post('yandex/unlink', { userId: 42 }, other)).status, 428)
+	assert.equal((await session(other)).yandex.linked, true)
+	assert.equal((await post('yandex/unlink', { userId: 42 }, renewed)).status, 200)
+	assert.equal((await session(renewed)).user.id, 42)
+})
+
+test('signing out during password confirmation cancels the renewal', { timeout: 10000 }, async t => {
+	const { post, auth, sessions, db } = await setup(t)
+	const current = cookie(await post('login', { login: 'first', password }))
+	const requested = Promise.withResolvers()
+	const resume = Promise.withResolvers()
+
+	db.exec('UPDATE sessions SET created_at = unixepoch() - 901')
+
+	auth.beforeLogin = () => {
+		requested.resolve()
+
+		return resume.promise
+	}
+
+	const result = post('reauth', { userId: 42, password }, current)
+
+	await Promise.race([requested.promise, result])
+
+	try {
+		assert.equal((await post('logout', {}, current)).status, 204)
+	} finally {
+		resume.resolve()
+	}
+
+	const response = await result
+
+	assert.equal(response.status, 410)
+	assert.equal(cookie(response), undefined)
+	assert.equal(sessions.size, 0)
 })
 
 test('logout during automatic Redmine login prevents a late session and closes the new web session', { timeout: 10000 }, async t => {
@@ -312,9 +407,15 @@ test('unlink from a Yandex session signs out locally even when Redmine logout fa
 	const passwordSession = await linked('offline')
 	const finish = await start()
 	const token = cookie(await finish('101'))
-	const response = await post('yandex/unlink', { userId: 42 }, token)
+
+	assert.equal((await session(token)).yandex.needsPassword, true)
+	assert.equal((await post('yandex/unlink', { userId: 42 }, token)).status, 428)
+
+	const renewed = cookie(await post('reauth', { userId: 42, password }, token))
+	const response = await post('yandex/unlink', { userId: 42 }, renewed)
 
 	assert.deepEqual(await response.json(), { signedOut: true })
+	assert.equal((await session(renewed)).user, null)
 	assert.equal((await session(token)).user, null)
 	assert.equal((await session(passwordSession)).yandex.linked, false)
 })
@@ -345,6 +446,7 @@ test('new Yandex account requires confirmed Redmine credentials and cannot overw
 	assert.equal(success.status, 200)
 	assert.equal((await success.json()).destination, '/tasks/123')
 	assert.equal((await session(cookie(success))).user.id, 42)
+	assert.equal((await session(cookie(success))).yandex.needsPassword, false)
 	assert.equal((await post('yandex/confirm', fields, flow)).status, 410)
 
 	const other = await start()

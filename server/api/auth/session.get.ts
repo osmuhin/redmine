@@ -8,6 +8,6 @@ export default defineEventHandler(event => {
 
 	return {
 		user: session?.user ?? null,
-		yandex: session && (session.linked || yandexEnabled()) ? { linked: session.linked } : undefined
+		yandex: session && (session.linked || yandexEnabled()) ? { linked: session.linked, needsPassword: session.needsPassword } : undefined
 	}
 })
