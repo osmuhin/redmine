@@ -211,10 +211,11 @@ export async function startFixture(t, { yandex = false } = {}) {
 			}
 
 			const key = randomBytes(16).toString('hex')
+			const location = body.get('username') === 'broken-redirect' ? '/rm/unavailable' : '/rm/'
 
 			sessions.set(key, body.get('username'))
 
-			return res.writeHead(302, { location: '/rm/', 'Set-Cookie': '_redmine_session=' + key + '; HttpOnly; Path=/rm' }).end()
+			return res.writeHead(302, { location, 'Set-Cookie': '_redmine_session=' + key + '; HttpOnly; Path=/rm' }).end()
 		}
 
 		if (login && req.url === '/rm/') {

@@ -350,7 +350,20 @@ export function readRedmineAccess(db: DatabaseSync, token?: string) {
 		return null
 	}
 
-	return { base: session.base, cookies: session.cookies, saveCookies: session.saveCookies, apiKey: stored.credentials.apiKey, userId }
+	const { base, binding } = session
+
+	/** Пока запрос ждал своей очереди, cookies могли обновиться, а доступ — закончиться. */
+	function readCookies() {
+		const row = db.prepare(`
+			SELECT token_hash, encrypted_cookies, sessions.key_version
+			FROM sessions JOIN redmine_credentials USING (user_id)
+			WHERE token_hash = ? AND expires_at > unixepoch() AND status = 'active'
+		`).get(Buffer.from(binding, 'hex'))
+
+		return row ? readWebSession(db, userId, row) : null
+	}
+
+	return { base, binding, readCookies, apiKey: stored.credentials.apiKey, userId }
 }
 
 /** Удаляет по хешу токена одну локальную сессию, сохраняя реквизиты и остальные входы пользователя. */

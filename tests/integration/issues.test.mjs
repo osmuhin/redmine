@@ -68,15 +68,16 @@ test('My issues in the built Nuxt app', { timeout: 30000 }, async t => {
 	await t.test('rotated cookies work across pages, separate requests and logout without a personal API key', async () => {
 		const cookie = await signIn('webonly')
 
-		for (let i = 0; i < 2; i++) {
-			const response = await mine(cookie)
+		const responses = await Promise.all([mine(cookie), mine(cookie)])
 
+		for (const response of responses) {
 			assert.equal(response.status, 200)
 			assert.equal((await response.json()).primary.length, 2)
-			assert.equal(requests.at(-1).as, 'webonly')
-			assert.equal(requests.at(-1).cookie, true)
 		}
 
+		assert.equal((await mine(cookie)).status, 200)
+		assert.equal(requests.at(-1).as, 'webonly')
+		assert.equal(requests.at(-1).cookie, true)
 		assert.ok([...sessions.values()].includes('webonly'))
 
 		const logout = await fetch(url + '/api/auth/logout', {

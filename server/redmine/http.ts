@@ -12,6 +12,15 @@ export class RedmineError extends Error {
 	}
 }
 
+/** Headers.set может включить значение в текст исключения. Проверяем секреты до передачи в Headers. */
+export function secretHeader(value: string) {
+	if (typeof value !== 'string' || /[^\x20-\x7e]/.test(value)) {
+		throw new RedmineError(502, 'invalid_response')
+	}
+
+	return value
+}
+
 /**
  * Разрешает только адреса внутри каталога установки Redmine без встроенных реквизитов.
  * Относительный Location отсчитывается от страницы, которая вернула перенаправление.

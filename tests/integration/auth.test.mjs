@@ -5,7 +5,7 @@ import { test } from 'node:test'
 import { startFixture } from './redmine.mjs'
 
 test('Redmine password login through the built Nuxt server', { timeout: 30000 }, async t => {
-	const { url, database, sessions } = await startFixture(t)
+	const { url, database, sessions, auth } = await startFixture(t)
 
 	/** Отправляет JSON в тестовый обработчик авторизации с заданными cookie и источником запроса. */
 	function post(path, body, cookie = '', origin = url) {
@@ -53,6 +53,7 @@ test('Redmine password login through the built Nuxt server', { timeout: 30000 },
 			['basic-blank-key', ' pass+& ', 502],
 			['foreign-profile', ' pass+& ', 502],
 			['mismatch', ' pass+& ', 502],
+			['broken-redirect', ' pass+& ', 502],
 			['redirect', ' pass+& ', 502]
 		]) {
 			const res = await post('login', { login, password }, '', origin)
@@ -60,12 +61,33 @@ test('Redmine password login through the built Nuxt server', { timeout: 30000 },
 			assert.equal(res.status, status, login)
 			assert.equal(res.headers.get('set-cookie'), null)
 			assert.doesNotMatch(await res.text(), /fixture-|authenticity_token|pass\+|_redmine_session/)
+			assert.equal(sessions.size, 0, login)
 		}
 
 		const db = new DatabaseSync(database, { readOnly: true })
 
 		for (const table of ['users', 'redmine_credentials', 'sessions']) assert.equal(db.prepare('SELECT count(*) AS n FROM ' + table).get().n, 0)
 		db.close()
+	})
+
+	await t.test('rejects a malformed API key and closes only the new Redmine session', async () => {
+		const current = await signIn('existing')
+		const before = new Map(sessions)
+
+		auth.apiKey = 'secret-marker\ninvalid'
+
+		try {
+			const response = await post('login', { login: 'test', password: ' pass+& ' }, current)
+
+			assert.equal(response.status, 502)
+			assert.equal(response.headers.get('set-cookie'), null)
+			assert.doesNotMatch(await response.text(), /secret-marker/)
+			assert.deepEqual(sessions, before)
+			assert.equal((await session(current)).user.id, 42)
+		} finally {
+			delete auth.apiKey
+			await post('logout', {}, current)
+		}
 	})
 
 	await t.test('rotates tokens, isolates devices, encrypts stored secrets and logs out only one session', async () => {

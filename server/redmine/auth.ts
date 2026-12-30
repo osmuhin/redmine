@@ -1,6 +1,6 @@
 import { parse } from 'node-html-parser'
 import { CookieJar, type SerializedCookieJar } from 'tough-cookie'
-import { applyCookies, discardBody, localUrl, readJson, send } from './http.ts'
+import { applyCookies, discardBody, localUrl, readJson, secretHeader, send } from './http.ts'
 import { currentUserPath, getWebUserId, parseCurrentUser } from './user.ts'
 
 export type Credentials = { login: string; password: string }
@@ -35,7 +35,7 @@ function webClient(base: URL, jar: CookieJar, timeout: number) {
 		let url = localUrl(base, path)
 
 		for (let redirects = 0; redirects <= 5; redirects++) {
-			const headers = new Headers({ cookie: jar.getCookieStringSync(url.href) })
+			const headers = new Headers({ cookie: secretHeader(jar.getCookieStringSync(url.href)) })
 
 			if (form) {
 				headers.set('Origin', base.origin)
@@ -86,7 +86,7 @@ function webClient(base: URL, jar: CookieJar, timeout: number) {
 		if (basic) {
 			headers.set('Authorization', 'Basic ' + Buffer.from(basic.login + ':' + basic.password).toString('base64'))
 		} else {
-			headers.set('Cookie', jar.getCookieStringSync(url.href))
+			headers.set('Cookie', secretHeader(jar.getCookieStringSync(url.href)))
 		}
 
 		const response = await send(url, { headers, signal })
@@ -139,50 +139,66 @@ export async function loginRedmine(base: URL, credentials: Credentials) {
 	}
 
 	const fields = new URLSearchParams({ authenticity_token: token, username: credentials.login, password: credentials.password })
-	const { html, url } = await web.open('login', fields)
+	const guestCookies = jar.getCookieStringSync(base.href)
+	let checkingProfile = false
 
-	if (html.querySelector('input[name="twofa_code"], input[name="otp"], input[name="new_password"], input[name="captcha"]') || /\/(twofa|lost_password|password)(\/|$)/.test(url.pathname)) {
-		throw new RedmineAuthError(403)
-	}
+	try {
+		const { html, url } = await web.open('login', fields)
 
-	if (html.querySelector('input[name="password"]')) {
-		throw new RedmineAuthError(401)
-	}
+		if (html.querySelector('input[name="twofa_code"], input[name="otp"], input[name="new_password"], input[name="captcha"]') || /\/(twofa|lost_password|password)(\/|$)/.test(url.pathname)) {
+			throw new RedmineAuthError(403)
+		}
 
-	const webId = getWebUserId(html, base)
-	const webProfile = await web.current()
-	let profile = webProfile
+		if (html.querySelector('input[name="password"]')) {
+			throw new RedmineAuthError(401)
+		}
 
-	// На старой установке REST может не принимать cookies. Сначала нужен подтверждённый веб-вход.
-	if (!profile && webId !== null && !credentials.login.includes(':')) {
-		profile = await web.current(credentials)
-	}
+		checkingProfile = true
 
-	if (!profile || !jar.getCookieStringSync(base.href)) {
-		throw new RedmineAuthError()
-	}
+		const webId = getWebUserId(html, base)
+		const webProfile = await web.current()
+		let profile = webProfile
 
-	const { user, apiKey } = profile
+		// На старой установке REST может не принимать cookies. Сначала нужен подтверждённый веб-вход.
+		if (!profile && webId !== null && !credentials.login.includes(':')) {
+			profile = await web.current(credentials)
+		}
 
-	if (webId !== null && webId !== user.id) {
-		throw new RedmineAuthError()
-	}
+		if (!profile || !jar.getCookieStringSync(base.href)) {
+			throw new RedmineAuthError()
+		}
 
-	if (user.login && user.login.toLowerCase() !== credentials.login.toLowerCase()) {
-		throw new RedmineAuthError()
-	}
+		const { user, apiKey } = profile
 
-	// После входа Basic не повторяется. Для следующих REST-запросов нужен рабочий способ авторизации.
-	if (!webProfile && !apiKey) {
-		throw new RedmineAuthError()
-	}
+		if (webId !== null && webId !== user.id) {
+			throw new RedmineAuthError()
+		}
 
-	const name = [user.firstname, user.lastname].filter(Boolean).join(' ').trim() || credentials.login
+		if (user.login && user.login.toLowerCase() !== credentials.login.toLowerCase()) {
+			throw new RedmineAuthError()
+		}
 
-	return {
-		user: { id: user.id, name },
-		cookies: jar.serializeSync(),
-		apiKey
+		// После входа Basic не повторяется. Для следующих REST-запросов нужен рабочий способ авторизации.
+		if (!webProfile && !apiKey) {
+			throw new RedmineAuthError()
+		}
+
+		const name = [user.firstname, user.lastname].filter(Boolean).join(' ').trim() || credentials.login
+
+		return {
+			user: { id: user.id, name },
+			cookies: jar.serializeSync(),
+			apiKey
+		}
+	} catch (error) {
+		// Redmine мог выдать сессию ещё до сбоя при переходе с формы на страницу профиля.
+		const cookies = jar.getCookieStringSync(base.href)
+
+		if (cookies && (checkingProfile || cookies !== guestCookies)) {
+			await logoutRedmine(base, jar.serializeSync()).catch(() => {})
+		}
+
+		throw error
 	}
 }
 

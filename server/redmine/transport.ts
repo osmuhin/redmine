@@ -1,13 +1,50 @@
 import { CookieJar, type SerializedCookieJar } from 'tough-cookie'
 import { isPositiveId } from '#shared/utils/id'
-import { applyCookies, discardBody, isHtml, localUrl, readJson, RedmineError, send } from './http.ts'
+import { applyCookies, discardBody, isHtml, localUrl, readJson, RedmineError, secretHeader, send } from './http.ts'
 
-export interface Access {
+interface Cookies {
+	cookies: SerializedCookieJar
+	saveCookies?: (cookies: SerializedCookieJar) => void
+}
+
+interface StoredSession {
+	binding: string
+	readCookies: () => Cookies | null
+}
+
+export type Access = {
 	base: URL
 	userId: number
 	apiKey?: string
-	cookies: SerializedCookieJar
-	saveCookies?: (cookies: SerializedCookieJar) => void
+} & (Cookies | StoredSession)
+
+const pending = new Map<string, Promise<void>>()
+
+/** До получения Set-Cookie следующий запрос этого устройства не должен отправлять старую cookie. */
+async function withSessionCookies(session: StoredSession, run: (cookies: Cookies) => Promise<Response>) {
+	const { binding } = session
+	const previous = pending.get(binding)
+	const current = Promise.withResolvers<void>()
+
+	pending.set(binding, current.promise)
+
+	try {
+		await previous
+
+		const cookies = session.readCookies()
+
+		if (!cookies) {
+			throw new RedmineError(401, 'web_session_expired')
+		}
+
+		return await run(cookies)
+	} finally {
+		current.resolve()
+
+		if (pending.get(binding) === current.promise) {
+			pending.delete(binding)
+		}
+	}
 }
 
 /** Проверяет, что ID можно точно представить положительным целым числом и подставить в путь запроса. */
@@ -33,11 +70,11 @@ interface RequestOptions {
 
 /**
  * Создаёт HTTP-клиент для одной сессии Redmine.
- * Восстанавливает изолированное хранилище cookies и использует его для последовательных веб-запросов.
+ * Запросы с ключом независимы. Для запросов с cookies берёт актуальную версию сессии из хранилища.
  */
 export function transport(access: Access) {
 	const { base, apiKey } = access
-	const jar = CookieJar.deserializeSync(access.cookies)
+	const localJar = 'cookies' in access ? CookieJar.deserializeSync(access.cookies) : undefined
 
 	/**
 	 * Отправляет один запрос на проверенный адрес без автоматических перенаправлений.
@@ -48,6 +85,14 @@ export function transport(access: Access) {
 	 * @throws RedmineError при отказе Redmine, истечении веб-сессии, сетевой ошибке или отмене запроса.
 	 */
 	async function request(path: string, options: RequestOptions = {}) {
+		if ((options.web || !apiKey) && 'readCookies' in access) {
+			return withSessionCookies(access, current => dispatch(path, options, CookieJar.deserializeSync(current.cookies), current.saveCookies))
+		}
+
+		return dispatch(path, options, localJar, 'saveCookies' in access ? access.saveCookies : undefined)
+	}
+
+	async function dispatch(path: string, options: RequestOptions, jar?: CookieJar, saveCookies?: Cookies['saveCookies']) {
 		const url = localUrl(base, path)
 		const { web, method, body, query, contentType, signal = AbortSignal.timeout(15000) } = options
 		const headers = new Headers()
@@ -59,15 +104,15 @@ export function transport(access: Access) {
 		}
 
 		if (!web && apiKey) {
-			headers.set('X-Redmine-API-Key', apiKey)
+			headers.set('X-Redmine-API-Key', secretHeader(apiKey))
 		} else {
-			const cookie = jar.getCookieStringSync(url.href)
+			const cookie = jar?.getCookieStringSync(url.href)
 
 			if (!cookie) {
 				throw new RedmineError(401, 'web_session_expired')
 			}
 
-			headers.set('Cookie', cookie)
+			headers.set('Cookie', secretHeader(cookie))
 		}
 
 		if (web) {
@@ -82,7 +127,7 @@ export function transport(access: Access) {
 			}
 
 			if (web.csrf) {
-				headers.set('X-CSRF-Token', web.csrf)
+				headers.set('X-CSRF-Token', secretHeader(web.csrf))
 			}
 
 			if (method) {
@@ -100,11 +145,11 @@ export function transport(access: Access) {
 		const sentCookie = headers.get('cookie')
 
 		// Параллельный запрос из того же клиента мог уже заменить отправленные cookies.
-		if (sentCookie && response.headers.has('set-cookie') && sentCookie === jar.getCookieStringSync(url.href)) {
+		if (sentCookie && jar && response.headers.has('set-cookie') && sentCookie === jar.getCookieStringSync(url.href)) {
 			applyCookies(jar, url, response)
 
 			try {
-				access.saveCookies?.(jar.serializeSync())
+				saveCookies?.(jar.serializeSync())
 			} catch {
 				// Сохраняем отказ Redmine. После успешной записи клиент комментариев ещё сверит историю.
 				if (response.ok) {
@@ -118,7 +163,7 @@ export function transport(access: Access) {
 		if (!response.ok) {
 			await discardBody(response)
 
-			if (web) {
+			if (sentCookie) {
 				const location = response.status >= 300 && response.status < 400 ? response.headers.get('location') : null
 				const toLogin = location && localUrl(base, location, url).pathname === localUrl(base, 'login').pathname
 

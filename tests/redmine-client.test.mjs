@@ -173,6 +173,25 @@ test('only a redirect to this Redmine login page indicates an expired web sessio
 	await assert.rejects(rm.comments.permissions(7), { statusCode: 502, code: 'invalid_url' })
 })
 
+test('a REST redirect to login means session expiry only when using cookies', async t => {
+	const rm = client(t, () => Response.redirect(base + 'login?back_url=test'), { apiKey: undefined })
+
+	await assert.rejects(rm.issues.get(7), { statusCode: 401, code: 'web_session_expired' })
+})
+
+test('an invalid stored API key cannot appear in an exception or reach Redmine', async t => {
+	const rm = client(t, () => Response.json({ user: { id: 42 } }), { apiKey: 'secret-marker\ninvalid' })
+
+	await assert.rejects(rm.currentUser(), error => {
+		assert.doesNotMatch(error.stack, /secret-marker/)
+		assert.equal(error.cause, undefined)
+
+		return error.statusCode === 502 && error.code === 'invalid_response'
+	})
+
+	assert.equal(globalThis.fetch.mock.callCount(), 0)
+})
+
 test('login and authenticated requests hide network failure details', async t => {
 	const rm = client(t, () => {
 		throw new Error('private upstream details')
@@ -521,7 +540,7 @@ test('current user rejects malformed REST profiles before returning any fields',
 	let user
 	const rm = client(t, () => Response.json({ user }))
 
-	for (user of [null, { id: '42' }, { id: 0 }, { id: 42, firstname: { name: 'Test' } }]) {
+	for (user of [null, { id: '42' }, { id: 0 }, { id: 42, firstname: { name: 'Test' } }, { id: 42, api_key: 'secret-marker\ninvalid' }]) {
 		await assert.rejects(rm.currentUser(), { statusCode: 502, code: 'invalid_response' })
 	}
 })
@@ -587,7 +606,7 @@ test('a real deletion requires an explicit, recognized delete action, not just e
 async function sessionStore(t) {
 	const { randomBytes } = await import('node:crypto')
 	const { openDatabase } = await import('../server/database/sqlite.ts')
-	const { authConfig, createSession, readRedmineAccess, revokeSession } = await import('../server/auth/sessions.ts')
+	const { authConfig, createSession, readRedmineAccess, readSession, revokeSession } = await import('../server/auth/sessions.ts')
 	const { db } = openDatabase(':memory:')
 	const saved = { REDMINE_URL: process.env.REDMINE_URL, AUTH_ENCRYPTION_KEY: process.env.AUTH_ENCRYPTION_KEY }
 
@@ -607,19 +626,88 @@ async function sessionStore(t) {
 	process.env.AUTH_ENCRYPTION_KEY = randomBytes(32).toString('base64')
 
 	/** Сохраняет отдельные cookies и ключ тестового пользователя в SQLite и создаёт клиент по выданному токену. */
-	function login(id) {
+	function login(id, { webOnly = false } = {}) {
 		const jar = new CookieJar()
 
 		jar.setCookieSync('sid=' + id + '; Secure; HttpOnly; Path=/rm', base.href)
 
-		const session = { user: { id, name: 'Test' }, apiKey: 'key-' + id, cookies: jar.serializeSync() }
+		const session = { user: { id, name: 'Test' }, apiKey: webOnly ? undefined : 'key-' + id, cookies: jar.serializeSync() }
 		const { token } = createSession(db, authConfig(), { login: 'test-' + id, password: 'fake' }, session)
 
 		return { token, rm: createRedmineClient(readRedmineAccess(db, token)) }
 	}
 
-	return { db, login, readRedmineAccess, revokeSession }
+	return { db, login, readRedmineAccess, readSession, revokeSession }
 }
+
+test('parallel issue and time requests share rotated cookies across clients of one device', async t => {
+	const { db, login, readRedmineAccess } = await sessionStore(t)
+	const { rm, token } = login(42, { webOnly: true })
+	const other = createRedmineClient(readRedmineAccess(db, token))
+	const seen = []
+
+	t.mock.method(globalThis, 'fetch', async (url, init) => {
+		const cookie = init.headers.get('cookie')
+		const collection = url.pathname.endsWith('/issues.json') ? 'issues' : 'time_entries'
+
+		seen.push(cookie)
+
+		if (seen.length > 1 && cookie !== 'sid=renewed') {
+			return new Response(null, { status: 401, headers: { 'set-cookie': 'sid=; Max-Age=0; Path=/rm' } })
+		}
+
+		await new Promise(resolve => setImmediate(resolve))
+
+		return Response.json({ [collection]: [], offset: 0, total_count: 0 }, { headers: { 'set-cookie': 'sid=renewed; Secure; Path=/rm' } })
+	})
+
+	const results = await Promise.allSettled([rm.issues.list(), other.timeEntries.list(), rm.issues.list()])
+
+	assert.deepEqual(seen, ['sid=42', 'sid=renewed', 'sid=renewed'])
+	assert.deepEqual(results.map(item => item.status), ['fulfilled', 'fulfilled', 'fulfilled'])
+	assert.deepEqual(await createRedmineClient(readRedmineAccess(db, token)).issues.list(), [])
+})
+
+test('queued cookie requests stop on logout without blocking another device or REST key', { timeout: 3000 }, async t => {
+	const { db, login, readRedmineAccess, revokeSession } = await sessionStore(t)
+	const { rm, token } = login(42)
+	const other = login(42)
+	const started = Promise.withResolvers()
+	const pending = Promise.withResolvers()
+	const page = '<div id="loggedas"><a href="/rm/users/42">Test</a></div>'
+	const paths = []
+
+	t.mock.method(globalThis, 'fetch', async url => {
+		paths.push(url.pathname)
+
+		if (url.pathname === '/rm/issues/1') {
+			started.resolve()
+
+			return pending.promise
+		}
+
+		if (url.pathname.endsWith('.json')) {
+			return Response.json({ issue: { id: 3, subject: 'Test' } })
+		}
+
+		return new Response(page)
+	})
+
+	const first = rm.comments.permissions(1)
+
+	await started.promise
+
+	const queued = createRedmineClient(readRedmineAccess(db, token)).comments.permissions(2)
+
+	await rm.issues.get(3)
+	await other.rm.comments.permissions(4)
+	revokeSession(db, token)
+	pending.resolve(new Response(page, { headers: { 'set-cookie': 'sid=late; Path=/rm' } }))
+	await first
+	await assert.rejects(queued, { statusCode: 401 })
+	assert.deepEqual(paths, ['/rm/issues/1', '/rm/issues/3.json', '/rm/issues/4'])
+	assert.equal(readRedmineAccess(db, token), null)
+})
 
 test('two active SQLite sessions keep their own API keys and cookie jars, including concurrent requests', async t => {
 	const { db, login, readRedmineAccess, revokeSession } = await sessionStore(t)
@@ -654,9 +742,9 @@ test('two active SQLite sessions keep their own API keys and cookie jars, includ
 })
 
 test('web cookies persist encrypted across clients and stale responses cannot overwrite or revive a session', async t => {
-	const { db, login, readRedmineAccess, revokeSession } = await sessionStore(t)
+	const { db, login, readRedmineAccess, readSession, revokeSession } = await sessionStore(t)
 	const { rm, token } = login(42)
-	const stale = createRedmineClient(readRedmineAccess(db, token))
+	const stale = readSession(db, token)
 	const seen = []
 	let next = 'rotated'
 
@@ -676,7 +764,8 @@ test('web cookies persist encrypted across clients and stale responses cannot ov
 	next = 'fresh'
 	await rm.comments.permissions(7)
 	next = 'stale'
-	await stale.comments.permissions(7)
+	// Ответ из другого процесса с прежней версией cookies.
+	stale.saveCookies(stale.cookies)
 	await createRedmineClient(readRedmineAccess(db, token)).issues.get(7)
 
 	const encrypted = db.prepare('SELECT encrypted_cookies FROM sessions').get().encrypted_cookies
@@ -685,9 +774,10 @@ test('web cookies persist encrypted across clients and stale responses cannot ov
 
 	const active = createRedmineClient(readRedmineAccess(db, token))
 
-	revokeSession(db, token)
 	await active.comments.permissions(7)
-	assert.deepEqual(seen, ['sid=42', 'sid=rotated', 'sid=42', 'sid=fresh'])
+	revokeSession(db, token)
+	stale.saveCookies(stale.cookies)
+	assert.deepEqual(seen, ['sid=42', 'sid=rotated', 'sid=fresh'])
 	assert.equal(readRedmineAccess(db, token), null)
 })
 

@@ -1,6 +1,6 @@
 import type { HTMLElement } from 'node-html-parser'
 import { isPositiveId, parsePositiveId } from '#shared/utils/id'
-import { localUrl, RedmineError } from './http.ts'
+import { localUrl, RedmineError, secretHeader } from './http.ts'
 
 export const currentUserPath = 'users/current.json'
 
@@ -46,7 +46,7 @@ export function parseCurrentUser(data: CurrentUserResponse) {
 		throw new RedmineError(502, 'invalid_response')
 	}
 
-	const apiKey = typeof user.api_key === 'string' ? user.api_key.trim() || undefined : undefined
+	const apiKey = user.api_key == null ? undefined : secretHeader(user.api_key).trim() || undefined
 
 	return { user: { id, login, firstname, lastname }, apiKey }
 }
