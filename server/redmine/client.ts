@@ -3,7 +3,7 @@ import { commentClient } from './comments.ts'
 import { discardBody, isHtml, RedmineError } from './http.ts'
 import * as responses from './responses.ts'
 import { transport, validId, type Access } from './transport.ts'
-import type { Detail, IssueFields, IssueFilters, Membership, Named, NewTimeEntry, Project, Relation, RelationType, TimeEntry, TimeFields, TimeFilters, Upload } from './types.ts'
+import type { Created, Detail, IssueFields, IssueFilters, Membership, Named, NewTimeEntry, Project, RelationType, TimeEntry, TimeFields, TimeFilters, Upload } from './types.ts'
 import { currentUserPath, parseCurrentUser } from './user.ts'
 
 /**
@@ -90,8 +90,8 @@ export function createRedmineClient(access: Access) {
 	 *
 	 * @param key - Ключ обёртки в теле запроса и ответа, например `issue` или `time_entry`.
 	 */
-	async function create<T extends { id: number }>(path: string, key: keyof typeof responses.created, body: object) {
-		const data = await http.json<Record<string, T>>(path, { method: 'POST', contentType: 'application/json', body: JSON.stringify({ [key]: body }) })
+	async function create<K extends keyof typeof responses.created>(path: string, key: K, body: object) {
+		const data = await http.json<Record<string, Created<K>>>(path, { method: 'POST', contentType: 'application/json', body: JSON.stringify({ [key]: body }) })
 
 		return responses.checked(resource(data?.[key]), responses.created[key])
 	}
@@ -124,7 +124,7 @@ export function createRedmineClient(access: Access) {
 			return responses.checked(issue, responses.issue)
 		},
 		/** Создаёт задачу в указанном проекте и возвращает запись с присвоенным Redmine номером. */
-		create: (fields: IssueFields & { project_id: number; subject: string }) => create<Detail>('issues.json', 'issue', fields),
+		create: (fields: IssueFields & { project_id: number; subject: string }) => create('issues.json', 'issue', fields),
 		/** Передаёт указанные поля задачи через PUT. Для чтения результата вызови `issues.get`. */
 		update: (id: number, fields: IssueFields) => http.write('PUT', 'issues/' + validId(id) + '.json', { issue: fields }),
 		/** Отправляет DELETE по ID задачи. При наличии прав Redmine удаляет задачу целиком. */
@@ -174,8 +174,9 @@ export function createRedmineClient(access: Access) {
 			}
 
 			// Не используем content_url из данных задачи для запроса с авторизацией.
-			const encodedName = filename(file.filename, 502)
-			const path = 'attachments/download/' + file.id + '/' + encodedName
+			const name = file.filename ?? ''
+			const encodedName = filename(name, 502)
+			const path = 'attachments/download/' + fileId + '/' + encodedName
 			const response = await http.request(path, { signal, timeout: 120000 })
 
 			if (!response.body || (isHtml(response.headers.get('content-type')) && !isHtml(file.content_type))) {
@@ -184,7 +185,7 @@ export function createRedmineClient(access: Access) {
 				throw new RedmineError(502, 'invalid_response')
 			}
 
-			return { name: file.filename, encodedName, stream: response.body }
+			return { name, encodedName, stream: response.body }
 		}
 	}
 
@@ -201,7 +202,7 @@ export function createRedmineClient(access: Access) {
 		 * Записывает время по задаче или проекту и возвращает созданную запись.
 		 * Часы передаются десятичным числом. Каждый вызов отправляет отдельный POST.
 		 */
-		create: (fields: NewTimeEntry) => create<TimeEntry>('time_entries.json', 'time_entry', fields),
+		create: (fields: NewTimeEntry) => create('time_entries.json', 'time_entry', fields),
 		/** Меняет переданные поля записи времени через PUT по ID этой записи. */
 		update: (id: number, fields: Partial<TimeFields>) => http.write('PUT', 'time_entries/' + validId(id) + '.json', { time_entry: fields }),
 		/** Удаляет одну запись трудозатрат по её ID через REST API. */
@@ -243,7 +244,7 @@ export function createRedmineClient(access: Access) {
 		 * @param type - Тип и направление связи относительно исходной задачи.
 		 * @param delay - Задержка в днях для связей с зависимостью по времени.
 		 */
-		add: (id: number, target: number, type: RelationType, delay?: number) => create<Relation>('issues/' + validId(id) + '/relations.json', 'relation', {
+		add: (id: number, target: number, type: RelationType, delay?: number) => create('issues/' + validId(id) + '/relations.json', 'relation', {
 			issue_to_id: validId(target), relation_type: type, delay
 		}),
 		/** Удаляет связь между задачами по ID самой связи. Обе задачи сохраняются. */

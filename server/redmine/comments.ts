@@ -2,7 +2,7 @@ import { isDeepStrictEqual } from 'node:util'
 import { parse } from 'node-html-parser'
 import { isPositiveId, parsePositiveId } from '#shared/utils/id'
 import { discardBody, localUrl, readText, RedmineError } from './http.ts'
-import { editFields, journalActions, normalize } from './journal-form.ts'
+import { editFields, isEnabled, journalActions, normalize } from './journal-form.ts'
 import { validId, type Transport } from './transport.ts'
 import type { Detail, Journal } from './types.ts'
 import { getWebUserId } from './user.ts'
@@ -75,9 +75,9 @@ export function commentClient(http: Transport, userId: number, getIssue: (id: nu
 
 		const form = html.querySelector('form#issue-form')
 		const privateField = form?.querySelector('input[type=checkbox][name="issue[private_notes]"]')
-		const canAdd = !!form?.querySelector('textarea[name="issue[notes]"]:not([disabled])') && form.getAttribute('action') === localUrl(http.base, path).pathname
+		const canAdd = form?.getAttribute('action') === localUrl(http.base, path).pathname && isEnabled(form.querySelector('textarea[name="issue[notes]"]'))
 
-		return { html, canAdd, canAddPrivate: canAdd && !!privateField && !privateField.hasAttribute('disabled') }
+		return { html, canAdd, canAddPrivate: canAdd && isEnabled(privateField) }
 	}
 
 	/**
@@ -274,7 +274,8 @@ export function commentClient(http: Transport, userId: number, getIssue: (id: nu
 				return current.details?.length === 0 ? true : undefined
 			}
 
-			if (!item.notes && sameMetadata(current, item)) {
+			// Пропущенное поле notes не подтверждает, что Redmine очистил текст.
+			if ((item.notes === '' || item.notes === null) && sameMetadata(current, item)) {
 				return true
 			}
 		})

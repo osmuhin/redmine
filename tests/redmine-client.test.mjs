@@ -209,7 +209,7 @@ test('issue lists and cards reject values of the wrong type before projecting di
 		{ subject: undefined }, { subject: 123 }, { author: { name: { secret: 'private' } } }, { updated_on: [] }, { status: 'Open' },
 		{ description: {} }, { is_private: 'false' }, { done_ratio: '50' }, { parent: { id: '1' } },
 		{ watchers: {} }, { watchers: [{ name: [] }] }, { custom_fields: [{ name: 'Field', value: [{}] }] },
-		{ children: {} }, { children: [{ id: 2, subject: {} }] }, { relations: 'bad' }, { relations: [{ relation_type: {} }] },
+		{ children: {} }, { children: [{ id: 2, subject: {} }] }, { relations: 'bad' }, { relations: [{ id: '2' }] }, { relations: [{ relation_type: {} }] },
 		{ journals: [1] }, { journals: [{ id: 1, created_on: {} }] }, { journals: [{ id: 1, details: [{ name: 'subject', new_value: {} }] }] }
 	]) {
 		issue = { id: 7, subject: 'Test', ...fields }
@@ -606,9 +606,12 @@ function journals(t, options = {}) {
 			const action = options.wrongForm ? 'https://other.invalid/journals/8' : '/rm/journals/8'
 			const notes = options.changedForm ? 'changed' : "First &amp; &lt;test&gt;\n'second'"
 
+			const field = (name, input) => options.disabled === name ? '<fieldset disabled>' + input + '</fieldset>' : input
+
 			const html = `<form id="journal-8-form" action="${action}" data-remote="true" method="post">
-				<input name="_method" type="hidden" value="put"><textarea name="journal[notes]">\n${notes}</textarea>
-				${options.private ? '<input type="checkbox" name="journal[private_notes]" checked="checked" value="1">' : ''}
+				<input name="_method" type="hidden" value="put">
+				${field('notes', '<textarea name="journal[notes]">\n' + notes + '</textarea>')}
+				${options.private ? field('private_notes', '<input type="checkbox" name="journal[private_notes]" checked="checked" value="1">') : ''}
 				</form>`
 
 			const escaped = JSON.stringify(html).slice(1,-1).replaceAll("'", "\\'").replaceAll('</', '<\\/')
@@ -657,6 +660,32 @@ test('web edit and deletion are verified even if both response streams break', a
 
 	await rm.comments.remove(7, edited)
 	assert.deepEqual(writes.map(item => item.method), ['POST', 'PUT'])
+})
+
+for (const disabled of ['notes', 'private_notes']) {
+	test('edit stops before submitting a disabled ' + disabled + ' fieldset', async t => {
+		const { rm, original, writes } = journals(t, { private: true, disabled })
+
+		await assert.rejects(rm.comments.edit(7, original, 'Updated'), { code: 'unsupported_journal_form' })
+		assert.equal(writes.length, 0)
+	})
+}
+
+test('a remaining journal must explicitly report empty notes to confirm deletion', async t => {
+	const details = [{ name: 'status_id', old_value: '1', new_value: '2' }]
+	const after = [{ id: 8, user: { id: 42 }, details }]
+	const { rm, original, writes } = journals(t, { details, after })
+
+	await assert.rejects(rm.comments.remove(7, original), { code: 'comment_unconfirmed' })
+	assert.equal(writes.length, 1)
+})
+
+test('explicit null notes confirm deletion when the original changes remain', async t => {
+	const details = [{ name: 'status_id' }]
+	const after = [{ id: 8, user: { id: 42 }, notes: null, details }]
+	const { rm, original } = journals(t, { details, after })
+
+	await rm.comments.remove(7, original)
 })
 
 test('a missing journal cannot confirm deletion if its previous changes were unknown', async t => {
@@ -1080,7 +1109,7 @@ test('web cookies persist encrypted across clients and stale responses cannot ov
 })
 
 /** Моделирует отправку приватного комментария и последующую сверку поля private_notes. */
-function privateComment(t, status, flag) {
+function privateComment(t, { status = 204, flag, disabled }) {
 	let writes = 0
 	const entries = []
 
@@ -1088,7 +1117,8 @@ function privateComment(t, status, flag) {
 		if (path === 'issues/7') {
 			return new Response(`<div id="loggedas"><a href="/rm/users/42">Test</a></div>
 			<form id="issue-form" action="/rm/issues/7">
-				<textarea name="issue[notes]"></textarea><input type="checkbox" name="issue[private_notes]" value="1">
+				<fieldset ${disabled === 'notes' ? 'disabled' : ''}><textarea name="issue[notes]"></textarea></fieldset>
+				<fieldset ${disabled === 'private_notes' ? 'disabled' : ''}><label><input type="checkbox" name="issue[private_notes]" value="1"></label></fieldset>
 			</form>`)
 		}
 
@@ -1104,11 +1134,25 @@ function privateComment(t, status, flag) {
 		return new Response(null, { status })
 	})
 
-	return { result: rm.comments.add(7, 'Private', { private: true }), writes: () => writes }
+	return { rm, result: rm.comments.add(7, 'Private', { private: true }), writes: () => writes }
+}
+
+for (const disabled of ['notes', 'private_notes']) {
+	test('private add refuses a disabled ' + disabled + ' fieldset before sending text', async t => {
+		const { rm, result, writes } = privateComment(t, { disabled })
+
+		await assert.rejects(result, { statusCode: 403, code: 'private_notes_unavailable' })
+		assert.equal(writes(), 0)
+
+		const rights = await rm.comments.permissions(7)
+
+		assert.equal(rights.canAdd, disabled !== 'notes')
+		assert.equal(rights.canAddPrivate, false)
+	})
 }
 
 test('private add explicitly requests privacy and never falls back to public on rejection', async t => {
-	const { result, writes } = privateComment(t, 403)
+	const { result, writes } = privateComment(t, { status: 403 })
 
 	await assert.rejects(result, { statusCode: 403 })
 	assert.equal(writes(), 1)
@@ -1116,7 +1160,7 @@ test('private add explicitly requests privacy and never falls back to public on 
 
 for (const flag of [false, 'false', '0', undefined, true]) {
 	test('private add requires boolean true, received ' + JSON.stringify(flag), async t => {
-		const { result, writes } = privateComment(t, 204, flag)
+		const { result, writes } = privateComment(t, { flag })
 
 		if (flag === true) {
 			assert.equal((await result).private_notes, true)

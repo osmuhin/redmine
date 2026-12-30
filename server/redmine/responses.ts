@@ -5,28 +5,33 @@ import { RedmineError } from './http.ts'
 // Вложенные ссылки Redmine иногда содержат только имя или только номер.
 const id = mixed(isPositiveId)
 const text = string().nullable()
-const named = object({ id: id.nullable(), name: text }).nullable()
+const named = object({ id: id.nullable(), name: text }).nullable().optional()
 const textOrNumber = mixed((value): value is string | number => typeof value === 'string' || Number.isFinite(value))
-const scalar = mixed((value): value is string | number | boolean => typeof value === 'string' || typeof value === 'boolean' || Number.isFinite(value)).nullable()
+
+type Scalar = string | number | boolean
+
+const scalar = mixed((value): value is Scalar => typeof value === 'string' || typeof value === 'boolean' || Number.isFinite(value)).nullable()
 
 const linked = {
 	subject: text, status: named, author: named, assigned_to: named, due_date: text,
 	done_ratio: number().min(0).max(100).nullable()
 }
 
-const change = object({
+export const child = object({ ...linked, id: id.nullable() })
+
+export const change = object({
 	property: text,
 	name: textOrNumber.defined(),
 	old_value: scalar,
 	new_value: scalar
 })
 
-const journal = object({
+export const journal = object({
 	id: id.defined(), user: named, created_on: text, notes: text,
 	private_notes: boolean(), details: array(change)
 })
 
-const relation = object({ issue_id: id.nullable(), issue_to_id: id.nullable(), relation_type: text })
+const relation = object({ id: id.nullable(), issue_id: id.nullable(), issue_to_id: id.nullable(), relation_type: text })
 
 const attachment = object({
 	id: id.nullable(), filename: text, content_type: text, created_on: text,
@@ -35,7 +40,9 @@ const attachment = object({
 
 const customField = object({
 	id: id.nullable(), name: text,
-	value: mixed().nullable().test(value => Array.isArray(value) ? value.every(item => scalar.isType(item)) : scalar.isType(value))
+	value: mixed<Scalar | (Scalar | null)[]>().nullable().test(value =>
+		Array.isArray(value) ? value.every(item => scalar.isType(item)) : scalar.isType(value)
+	)
 })
 
 export const issue = object({
@@ -45,7 +52,7 @@ export const issue = object({
 	description: text, created_on: text, updated_on: text, start_date: text,
 	is_private: boolean().nullable(), spent_hours: textOrNumber.nullable(), estimated_hours: textOrNumber.nullable(),
 	watchers: array(named).nullable(),
-	children: array(object({ ...linked, id: id.nullable() }).nullable()).nullable(),
+	children: array(child.nullable()).nullable(),
 	relations: array(relation.nullable()).nullable(),
 	attachments: array(attachment.nullable()).nullable(),
 	custom_fields: array(customField.nullable()).nullable(),
@@ -54,7 +61,7 @@ export const issue = object({
 
 export const project = object({ name: text, description: text, identifier: text })
 export const dictionary = array(object({ id: id.defined(), name: text })).defined()
-const membership = object({ user: named, group: named, roles: dictionary })
+export const membership = object({ user: named, group: named, roles: dictionary })
 
 export const timeEntry = object({
 	user: object({ id: id.defined(), name: text }).defined(), spent_on: string().defined(), hours: textOrNumber.defined(),

@@ -7,6 +7,11 @@ export function normalize(text: string) {
 	return text.replace(/\r\n?/g, '\n')
 }
 
+/** Поле может быть заблокировано как напрямую, так и через родительский fieldset. */
+export function isEnabled(field: HTMLElement | null | undefined): field is HTMLElement {
+	return !!field && !field.hasAttribute('disabled') && !field.closest('fieldset[disabled]')
+}
+
 /**
  * Восстанавливает экранированные символы в HTML формы, которую Rails вставляет в вызов jQuery.
  * Разбирает строку без выполнения JavaScript из ответа.
@@ -37,9 +42,14 @@ export function editFields(source: string, action: string, current: Journal, tex
 	const html = parse(source.trimStart().startsWith('<form') ? source : formHtml(source))
 	const form = html.querySelector('form#journal-' + current.id + '-form')
 	const field = form?.querySelector('textarea[name="journal[notes]"]')
+	const checkbox = form?.querySelector('input[type=checkbox][name="journal[private_notes]"]')
 	const method = form?.querySelector('input[name="_method"]')?.getAttribute('value')
 
-	if (!form || form.getAttribute('action') !== action || form.getAttribute('method') !== 'post' || method !== 'put' || !field || field.hasAttribute('disabled')) {
+	if (!form || form.getAttribute('action') !== action || form.getAttribute('method') !== 'post' || method !== 'put') {
+		throw new RedmineError(502, 'unsupported_journal_form')
+	}
+
+	if (!isEnabled(field) || (checkbox && !isEnabled(checkbox))) {
 		throw new RedmineError(502, 'unsupported_journal_form')
 	}
 
@@ -51,12 +61,11 @@ export function editFields(source: string, action: string, current: Journal, tex
 		throw new RedmineError(409, 'comment_changed')
 	}
 
-	const body = new URLSearchParams({ _method: method, 'journal[notes]': text })
-	const checkbox = form.querySelector('input[type=checkbox][name="journal[private_notes]"]')
-
 	if ((current.private_notes ?? false) !== (checkbox?.hasAttribute('checked') ?? false)) {
 		throw new RedmineError(409, 'privacy_changed')
 	}
+
+	const body = new URLSearchParams({ _method: method, 'journal[notes]': text })
 
 	if (checkbox) {
 		body.set('journal[private_notes]', current.private_notes ? '1' : '0')

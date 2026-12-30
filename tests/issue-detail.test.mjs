@@ -66,6 +66,17 @@ test('privacy changes display boolean, numeric and string flags and preserve unk
 	])
 })
 
+test('partial custom fields preserve scalar values without inventing a missing field ID', async t => {
+	const rm = client(t, { custom_fields: [{ value: [false, null, 0, 'abc'] }, { id: 2 }, { name: 'Visible', value: true }] })
+	const card = await issueDetails(rm, 7)
+
+	assert.deepEqual(card.customFields, [
+		{ name: 'Поле', value: 'false, 0, abc' },
+		{ name: 'Поле #2', value: '' },
+		{ name: 'Visible', value: 'true' }
+	])
+})
+
 test('null rows do not hide valid observers, fields, attachments or links', async t => {
 	const rm = client(t, {
 		watchers: [null, { name: null }, { name: 'Tester' }],

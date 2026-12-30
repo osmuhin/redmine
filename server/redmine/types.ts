@@ -1,50 +1,24 @@
-// У вложенной ссылки может быть только имя или только ID. В справочниках ID обязателен.
-export type Reference = { id?: number | null; name?: string | null } | null
-export type Named = Reference & { id: number }
+import type { InferType } from 'yup'
+import type * as responses from './responses.ts'
 
-export interface Issue {
-	id: number
-	subject: string
-	project?: Reference
-	tracker?: Reference
-	status?: Reference
-	priority?: Reference
-	author?: Reference
-	updated_on?: string | null
-	due_date?: string | null
-}
+// ID проверяется отдельно при чтении ресурса и каждой строки списка.
+type Identified = { id: number }
 
-export type ChangeValue = string | number | boolean | null
-export type Change = { property: string; name: string | number; old_value?: ChangeValue; new_value?: ChangeValue }
-export type Relation = { id: number; issue_id: number; issue_to_id: number; relation_type: string }
-export type LinkedIssue = Issue & { assigned_to?: Reference; done_ratio?: number | null }
+export type Detail = Identified & InferType<typeof responses.issue>
+export type Project = Identified & InferType<typeof responses.project>
+export type Membership = Identified & InferType<typeof responses.membership>
+export type TimeEntry = Identified & InferType<typeof responses.timeEntry>
 
-export interface Detail extends LinkedIssue {
-	description?: string
-	created_on?: string
-	start_date?: string
-	spent_hours?: number | string
-	estimated_hours?: number | string
-	is_private?: boolean
-	parent?: Reference
-	category?: Reference
-	fixed_version?: Reference
-	watchers?: Reference[] | null
-	custom_fields?: (Reference & { value: string | string[] | null })[]
-	attachments?: { id: number; filename: string; filesize: number; content_type?: string; created_on?: string }[]
-	children?: LinkedIssue[]
-	relations?: Relation[]
-	journals?: Journal[]
-}
+// Для POST достаточно ID. Схемы создания разрешают отсутствие остальных полей.
+export type Created<K extends keyof typeof responses.created> = Identified & InferType<typeof responses.created[K]>
 
-export interface Journal {
-	id: number
-	created_on?: string
-	user?: Reference
-	notes?: string | null
-	private_notes?: boolean
-	details?: Change[]
-}
+export type Issue = Pick<Detail, 'id' | 'subject' | 'project' | 'tracker' | 'status' | 'priority' | 'author' | 'updated_on' | 'due_date'>
+export type LinkedIssue = InferType<typeof responses.child>
+export type Journal = InferType<typeof responses.journal>
+export type Change = InferType<typeof responses.change>
+export type ChangeValue = Change['old_value']
+export type Reference = Detail['author']
+export type Named = InferType<typeof responses.dictionary>[number]
 
 export interface Upload {
 	token: string
@@ -77,7 +51,4 @@ export type IssueFilters = Partial<Record<'issue_id' | 'project_id' | 'tracker_i
 export type TimeFilters = Partial<Record<'issue_id' | 'project_id' | 'activity_id' | 'spent_on' | 'from' | 'to', number | string>>
 export type TimeFields = { hours: number; spent_on?: string; activity_id?: number; comments?: string }
 export type NewTimeEntry = TimeFields & ({ issue_id: number; project_id?: never } | { project_id: number; issue_id?: never })
-export type TimeEntry = { id: number; user: Named; spent_on: string; hours: number | string; activity?: Reference; comments?: string; issue?: Reference; project?: Reference }
-export type Project = Named & { description?: string; identifier?: string }
-export type Membership = { id: number; user?: Reference; group?: Reference; roles: Named[] }
 export type RelationType = 'relates' | 'duplicates' | 'duplicated' | 'blocks' | 'blocked' | 'precedes' | 'follows' | 'copied_to' | 'copied_from'

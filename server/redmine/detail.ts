@@ -1,4 +1,3 @@
-import { isPositiveId } from '#shared/utils/id'
 import type { IssueDetails, IssueJournal, IssueLink } from '#shared/types/issue'
 import type { RedmineClient } from './client'
 import type { Change, ChangeValue, Detail, LinkedIssue, Named, Reference } from './types'
@@ -17,17 +16,20 @@ const relations = new Map([
  * Запрашивает сведения по группам до 100 уникальных ID. При сбое использует уже полученные данные.
  */
 async function links(client: RedmineClient, issue: Detail) {
-	const children = (issue.children ?? []).filter(child => isPositiveId(child?.id))
+	const children = (issue.children ?? []).flatMap(child => child?.id ? [{ id: child.id, fallback: child }] : [])
 
-	const related = (issue.relations ?? []).filter(item =>
-		isPositiveId(item?.issue_id) && isPositiveId(item.issue_to_id) && (item.issue_id === issue.id || item.issue_to_id === issue.id)
-	).map(item => {
-		const direct = item.issue_id === issue.id
-
-		return {
-			id: direct ? item.issue_to_id : item.issue_id,
-			relation: relations.get(item.relation_type)?.[direct ? 0 : 1] ?? item.relation_type ?? '—'
+	const related = (issue.relations ?? []).flatMap(item => {
+		if (!item?.issue_id || !item.issue_to_id || (item.issue_id !== issue.id && item.issue_to_id !== issue.id)) {
+			return []
 		}
+
+		const direct = item.issue_id === issue.id
+		const type = item.relation_type ?? '—'
+
+		return [{
+			id: direct ? item.issue_to_id : item.issue_id,
+			relation: relations.get(type)?.[direct ? 0 : 1] ?? type
+		}]
 	})
 
 	const ids = Array.from(new Set([...children, ...related].map(item => item.id)))
@@ -70,7 +72,7 @@ async function links(client: RedmineClient, issue: Detail) {
 	}
 
 	return {
-		children: children.map(child => link(child.id, child)),
+		children: children.map(child => link(child.id, child.fallback)),
 		related: related.map(item => link(item.id, undefined, item.relation))
 	}
 }
@@ -89,7 +91,7 @@ const privacyLabels = new Map([
 ])
 
 /** Индексирует названия по ID. При совпадении ID сохраняет имя из первого источника. */
-function indexNames(items: (Reference | undefined)[]) {
+function indexNames(items: Reference[]) {
 	const index = new Map<number, string>()
 
 	for (const item of items) {
@@ -146,7 +148,7 @@ async function history(client: RedmineClient, issue: Detail): Promise<IssueJourn
 		}
 
 		/** Форматирует процент, признак приватности или ссылку по ID. При отсутствии названия сохраняет номер. */
-		function format(value?: ChangeValue) {
+		function format(value: ChangeValue) {
 			if (value == null || value === '') {
 				return '—'
 			}
@@ -178,7 +180,7 @@ async function history(client: RedmineClient, issue: Detail): Promise<IssueJourn
 }
 
 /** Преобразует конечное число или строку с часами в число. Для пустого или некорректного значения возвращает `null`. */
-function hours(value: string | number | undefined) {
+function hours(value: string | number | null | undefined) {
 	return value != null && value !== '' && Number.isFinite(Number(value)) ? Number(value) : null
 }
 
@@ -216,12 +218,12 @@ export async function issueDetails(client: RedmineClient, id: number): Promise<I
 		estimatedHours: hours(issue.estimated_hours),
 		watchers: (issue.watchers ?? []).flatMap(user => user?.name ? [user.name] : []),
 		customFields: (issue.custom_fields ?? []).filter(field => field != null).map(({ id, name, value }) => ({
-			name: name ?? 'Поле #' + id,
+			name: name ?? (id ? 'Поле #' + id : 'Поле'),
 			value: Array.isArray(value) ? value.filter(item => item != null).join(', ') : String(value ?? '')
 		})),
-		attachments: (issue.attachments ?? []).filter(file => isPositiveId(file?.id) && file.filename).map(file => ({
+		attachments: (issue.attachments ?? []).flatMap(file => file?.id && file.filename ? [{
 			id: file.id, name: file.filename, size: file.filesize ?? null, date: file.created_on ?? null
-		})),
+		}] : []),
 		journals
 	}
 }
