@@ -1,37 +1,7 @@
 import type { IssueDetails, IssueJournal, IssueLink } from '#shared/types/issue'
-import { redmineJson, type Access } from './client'
-import { issuePreview, type Issue } from './preview'
-
-type Named = { id: number; name: string }
-type Change = { property: string; name: string | number; old_value?: string | null; new_value?: string | null }
-type Relation = { issue_id: number; issue_to_id: number; relation_type: string }
-type LinkedIssue = Issue & { assigned_to?: Named; done_ratio?: number }
-
-interface Detail extends LinkedIssue {
-	description?: string
-	created_on?: string
-	start_date?: string
-	spent_hours?: number | string
-	estimated_hours?: number | string
-	is_private?: boolean
-	parent?: { id: number }
-	category?: Named
-	fixed_version?: Named
-	watchers?: Named[]
-	custom_fields?: (Named & { value: string | string[] | null })[]
-	attachments?: { id: number; filename: string; filesize: number; created_on?: string }[]
-	children?: LinkedIssue[]
-	relations?: Relation[]
-	journals?: { id: number; created_on?: string; user?: Named; notes?: string; private_notes?: boolean; details?: Change[] }[]
-}
-
-export async function fetchIssue(access: Access, id: number, include: string) {
-	const data = await redmineJson<{ issue: Detail }>(access, 'issues/' + id + '.json', { include })
-
-	if (data?.issue?.id !== id || typeof data.issue.subject !== 'string') throw createError({ statusCode: 502 })
-
-	return data.issue
-}
+import type { RedmineClient } from './client'
+import type { Change, Detail, LinkedIssue, Named } from './types'
+import { issuePreview } from './preview'
 
 const relations = new Map([
 	['relates', ['Связана с', 'Связана с']],
@@ -41,7 +11,7 @@ const relations = new Map([
 	['copied_to', ['Скопирована в', 'Скопирована из']]
 ])
 
-async function links(access: Access, issue: Detail) {
+async function links(client: RedmineClient, issue: Detail) {
 	const children = issue.children ?? []
 
 	const related = (issue.relations ?? []).map(item => {
@@ -60,12 +30,12 @@ async function links(access: Access, issue: Detail) {
 	// В relations есть только номера, а в children может не быть срока и исполнителя.
 	for (let start = 0; start < ids.length && !signal.aborted; start += 100) {
 		const batch = ids.slice(start, start + 100)
-		const query = { issue_id: batch.join(','), status_id: '*', limit: '100' }
-		const result = await redmineJson<{ issues: LinkedIssue[] }>(access, 'issues.json', query, signal).catch(() => null)
+		const query = { issue_id: batch.join(','), status_id: '*' }
+		const result = await client.issues.list(query, signal).catch(() => null)
 
-		if (!Array.isArray(result?.issues)) break
+		if (!result) break
 
-		for (const item of result.issues) {
+		for (const item of result) {
 			if (batch.includes(item.id)) details.set(item.id, item)
 		}
 	}
@@ -98,30 +68,46 @@ const attributes = new Map([
 	['category_id', 'Категория'], ['fixed_version_id', 'Версия'], ['is_private', 'Приватная задача']
 ])
 
-async function history(access: Access, issue: Detail): Promise<IssueJournal[]> {
+function indexNames(items: ({ id?: number; name: string } | undefined)[]) {
+	const index = new Map<number, string>()
+
+	for (const item of items) {
+		if (item?.id !== undefined && !index.has(item.id)) {
+			index.set(item.id, item.name)
+		}
+	}
+
+	return index
+}
+
+async function history(client: RedmineClient, issue: Detail): Promise<IssueJournal[]> {
 	const journals = issue.journals ?? []
 	const fields = new Set(journals.flatMap(item => item.details?.map(change => change.name) ?? []))
 	const people = [issue.author, issue.assigned_to, ...(issue.watchers ?? []), ...journals.map(j => j.user)]
 
-	async function names(field: string, path: string, key: string) {
-		if (!fields.has(field)) return []
-
-		const result = await redmineJson<Record<string, Named[]>>(access, path, {}, AbortSignal.timeout(5000)).catch(() => null)
-
-		return Array.isArray(result?.[key]) ? result[key] : []
+	function names(field: string, fetch: (signal: AbortSignal) => Promise<Named[]>) {
+		return fields.has(field) ? fetch(AbortSignal.timeout(5000)).catch(() => []) : []
 	}
 
 	const [statuses, priorities] = await Promise.all([
-		names('status_id', 'issue_statuses.json', 'issue_statuses'),
-		names('priority_id', 'enumerations/issue_priorities.json', 'issue_priorities')
+		names('status_id', client.dictionaries.statuses),
+		names('priority_id', client.dictionaries.priorities)
 	])
+
+	const dictionaries = new Map([
+		['status_id', indexNames(statuses)],
+		['priority_id', indexNames(priorities)],
+		['assigned_to_id', indexNames(people)]
+	])
+
+	const customFields = indexNames(issue.custom_fields ?? [])
 
 	function describe(change: Change) {
 		const field = String(change.name)
-		const custom = issue.custom_fields?.find(item => String(item.id) === field)
 		let label = attributes.get(field) ?? field
 
-		if (change.property === 'cf') label = custom?.name ?? 'Поле #' + field
+		if (change.property === 'cf') label = customFields.get(Number(field)) ?? 'Поле #' + field
+
 		if (change.property === 'attachment') label = 'Файл'
 		if (change.property === 'relation') label = 'Связь'
 
@@ -130,9 +116,7 @@ async function history(access: Access, issue: Detail): Promise<IssueJournal[]> {
 			if (field === 'done_ratio') return value + '%'
 			if (field === 'is_private') return value === '1' ? 'Да' : 'Нет'
 
-			const options = field === 'status_id' ? statuses : field === 'priority_id' ? priorities : field === 'assigned_to_id' ? people : []
-
-			return options.find(item => item?.id === Number(value))?.name ?? (field.endsWith('_id') ? '#' + value : String(value))
+			return dictionaries.get(field)?.get(Number(value)) ?? (field.endsWith('_id') ? '#' + value : String(value))
 		}
 
 		return { label, from: format(change.old_value), to: format(change.new_value) }
@@ -143,7 +127,7 @@ async function history(access: Access, issue: Detail): Promise<IssueJournal[]> {
 		author: item.user?.name ?? '—',
 		date: item.created_on ?? null,
 		notes: item.notes ?? '',
-		private: !!item.private_notes,
+		private: item.private_notes ?? false,
 		changes: (item.details ?? []).map(describe)
 	})).sort((a, b) => b.id - a.id)
 }
@@ -152,21 +136,21 @@ function hours(value: string | number | undefined) {
 	return value != null && value !== '' && Number.isFinite(Number(value)) ? Number(value) : null
 }
 
-export async function issueDetails(access: Access, id: number): Promise<IssueDetails> {
-	const issue = await fetchIssue(access, id, 'journals,attachments,relations,children,watchers')
+export async function issueDetails(client: RedmineClient, id: number): Promise<IssueDetails> {
+	const issue = await client.issues.get(id)
 	const projectId = issue.project?.id
 
 	const [project, linked, journals] = await Promise.all([
-		projectId ? redmineJson<{ project: { id: number; description?: string } }>(access, 'projects/' + projectId + '.json', {}, AbortSignal.timeout(5000)).catch(() => null) : null,
-		links(access, issue),
-		history(access, issue)
+		projectId ? client.projects.get(projectId, AbortSignal.timeout(5000)).catch(() => null) : null,
+		links(client, issue),
+		history(client, issue)
 	])
 
 	return {
 		...issuePreview(issue),
 		...linked,
 		description: issue.description ?? '',
-		projectDescription: project && project.project?.id === projectId ? project.project.description ?? '' : '',
+		projectDescription: project?.description ?? '',
 		assignee: issue.assigned_to?.name ?? null,
 		priority: issue.priority?.name ?? null,
 		category: issue.category?.name ?? null,

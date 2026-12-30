@@ -1,6 +1,6 @@
-import { limitLogins, readCredentials, requireAuthPost, sessionCookie } from '../../auth/http'
-import { loginRedmine, logoutRedmine, RedmineError } from '../../auth/redmine'
-import { authConfig, createSession, readSession, sessionLifetime } from '../../auth/sessions'
+import { limitLogins, readCredentials, requireAuthPost, sessionCookie } from '#server/auth/http'
+import { loginRedmine, logoutRedmine, RedmineAuthError } from '#server/auth/redmine'
+import { authConfig, createSession, readSession, sessionLifetime } from '#server/auth/sessions'
 
 export default defineEventHandler(async event => {
 	const options = requireAuthPost(event)
@@ -17,7 +17,7 @@ export default defineEventHandler(async event => {
 	}
 
 	const login = await loginRedmine(config.base, credentials).catch(error => {
-		throw createError({ statusCode: error instanceof RedmineError ? error.status : 502 })
+		throw createError({ statusCode: error instanceof RedmineAuthError ? error.status : 502 })
 	})
 
 	const previous = getCookie(event, sessionCookie)

@@ -48,6 +48,7 @@ test('Redmine issue detail through Nuxt', { timeout: 30000 }, async t => {
 		assert.deepEqual(issue.customFields, [{ name: 'Platform', value: 'A, B' }])
 		assert.equal(issue.attachments[0].name, 'fixture.txt')
 		assert.deepEqual(issue.journals[0].changes[1], { label: 'Platform', from: '—', to: 'B' })
+		assert.deepEqual(issue.journals[0].changes[2], { label: 'Назначена', from: '#99', to: 'Developer' })
 		assert.equal(issue.journals[1].notes, 'A real note')
 		assert.equal(issue.journals[1].private, true)
 		assert.equal(issue.journals[1].changes[0].from, 'Новая')
@@ -64,7 +65,7 @@ test('Redmine issue detail through Nuxt', { timeout: 30000 }, async t => {
 	await t.test('does not leak a previous card or upstream error body on missing access', async () => {
 		const denied = await signIn('another')
 
-		for (const [id, token, status] of [['1842', denied, 403], ['404', cookie, 404], ['500', cookie, 502], ['501', cookie, 502]]) {
+		for (const [id, token, status] of [['1842', denied, 403], ['404', cookie, 404], ['500', cookie, 502], ['501', cookie, 502], ['503', cookie, 502], ['504', cookie, 502]]) {
 			const res = await get(id, token)
 
 			assert.equal(res.status, status)

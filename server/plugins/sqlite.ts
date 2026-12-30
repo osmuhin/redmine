@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite'
-import { openDatabase } from '../database/sqlite'
+import { openDatabase } from '#server/database/sqlite'
 
 declare module 'h3' {
 	interface H3EventContext {

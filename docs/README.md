@@ -6,6 +6,7 @@
 | --- | --- |
 | Изменить страницу, компонент или стили | [Фронтенд](frontend.md) |
 | Разобраться в серверном коде и границах интеграции | [Бэкенд](backend.md) |
+| Вызвать Redmine из серверного кода | [Методы клиента, комментарии и ошибки](redmine-client.md) |
 | Изменить схему БД или личные настройки | [SQLite и миграции](storage.md) |
 | Подключить Redmine и определить методы API | [Схема интеграции и проект API](superpowers/specs/2026-12-28-redmine-integration-design.md) |
 | Настроить и проверить вход по паролю | [Авторизация на сервере](backend.md#вход-по-паролю) |
@@ -36,7 +37,7 @@ pnpm dev
 | Команда | Что проверяет |
 | --- | --- |
 | `pnpm format:check` | [Локальный форматтер](../format-client.mjs) проверяет Vue, CSS, JS и TS без перезаписи файлов. Markdown он пропускает. |
-| `node --test tests/*.test.mjs` | [Тесты](../tests/) SQLite, форм, доступности полей, календаря, выбора и форматтера. Можно передать один файл, например `node --test tests/database.test.mjs`. |
+| `node --test tests/*.test.mjs` | [Тесты](../tests/) клиента Redmine, SQLite, форм, доступности полей, календаря, выбора и форматтера. Можно передать один файл, например `node --test tests/redmine-client.test.mjs`. |
 | `pnpm build` и затем `node --test tests/integration/*.test.mjs` | [Вход и выход](../tests/integration/auth.test.mjs), [задачи и время](../tests/integration/issues.test.mjs), [карточка и вложения](../tests/integration/detail.test.mjs) на локальной сборке с имитацией Redmine и временной SQLite. |
 | `pnpm exec tsc --noEmit -p .nuxt/tsconfig.server.json` | Типы серверного кода после `nuxt prepare` или сборки. |
 | `pnpm build` и затем `pnpm preview` | Сборка Nuxt и её локальный просмотр. |

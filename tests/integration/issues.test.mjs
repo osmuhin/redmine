@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { startFixture } from './redmine.mjs'
 
 test('My issues in the built Nuxt app', { timeout: 30000 }, async t => {
-	const { url, requests } = await startFixture(t)
+	const { url, requests, sessions } = await startFixture(t)
 
 	async function signIn(login) {
 		const response = await fetch(url + '/api/auth/login', {
@@ -63,12 +63,26 @@ test('My issues in the built Nuxt app', { timeout: 30000 }, async t => {
 		assert.equal(requests.at(-1).as, 'another')
 	})
 
-	await t.test('a web session can read issues without a personal API key', async () => {
-		const response = await mine(await signIn('webonly'))
+	await t.test('rotated cookies work across pages, separate requests and logout without a personal API key', async () => {
+		const cookie = await signIn('webonly')
 
-		assert.equal(response.status, 200)
-		assert.equal(requests.at(-1).as, 'webonly')
-		assert.equal(requests.at(-1).cookie, true)
+		for (let i = 0; i < 2; i++) {
+			const response = await mine(cookie)
+
+			assert.equal(response.status, 200)
+			assert.equal((await response.json()).primary.length, 2)
+			assert.equal(requests.at(-1).as, 'webonly')
+			assert.equal(requests.at(-1).cookie, true)
+		}
+
+		assert.ok([...sessions.values()].includes('webonly'))
+
+		const logout = await fetch(url + '/api/auth/logout', {
+			method: 'POST', headers: { cookie, origin: url, 'Content-Type': 'application/json' }, body: '{}'
+		})
+
+		assert.equal(logout.status, 204)
+		assert.ok(![...sessions.values()].includes('webonly'))
 	})
 
 	await t.test('distinguishes empty lists from denied access and upstream failures', async () => {

@@ -1,11 +1,9 @@
 import type { IssuePreview } from '#shared/types/issue'
-import { redmineList, requireRedmine } from '../redmine/client'
-import { issuePreview, type Issue } from '../redmine/preview'
+import { defineRedmineHandler } from '#server/redmine/context'
+import { issuePreview } from '#server/redmine/preview'
 
-export default defineEventHandler(async event => {
-	const access = requireRedmine(event)
-
-	const issues = await redmineList<Issue>(access, 'issues', {
+export default defineRedmineHandler(async client => {
+	const issues = await client.issues.list({
 		assigned_to_id: 'me',
 		status_id: 'open',
 		sort: 'updated_on:desc,id:desc'

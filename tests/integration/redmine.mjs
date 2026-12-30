@@ -48,6 +48,12 @@ export async function startFixture(t) {
 			if (id === 500) return res.writeHead(302, { location: '/rm/login' }).end()
 			if (id === 501) return res.end(JSON.stringify({ issue: { id: 1842, subject: 'hidden-field' } }))
 			if (id === 502) return res.end(JSON.stringify({ issue: { id, subject: 'Invalid file', attachments: [{ id: 5, filename: '..' }] } }))
+			if (id === 503 || id === 504) {
+				const journals = id === 503 ? {} : [{ id: 1, notes: 42 }]
+
+				return res.end(JSON.stringify({ issue: { id, subject: 'Invalid history', journals } }))
+			}
+
 			if (id === 123 || id === 456) return res.end(JSON.stringify({ issue: { id, subject: id === 123 ? 'Child issue' : 'Linked issue' } }))
 
 			const issue = {
@@ -61,7 +67,11 @@ export async function startFixture(t) {
 				relations: [{ issue_id: 456, issue_to_id: id, relation_type: 'blocks' }],
 				journals: [{ id: 17, user: { name: 'Tester' }, notes: 'A real note', private_notes: true, created_on: '2026-01-04T10:30:00Z',
 					details: [{ property: 'attr', name: 'status_id', old_value: '1', new_value: '2' }] },
-				{ id: 18, user: { name: 'Developer' }, notes: '', details: [{ property: 'attr', name: 'done_ratio', old_value: '40', new_value: '65' }, { property: 'cf', name: 4, new_value: 'B' }] }]
+				{ id: 18, user: { id: 42, name: 'Different name' }, notes: '', details: [
+					{ property: 'attr', name: 'done_ratio', old_value: '40', new_value: '65' },
+					{ property: 'cf', name: 4, new_value: 'B' },
+					{ property: 'attr', name: 'assigned_to_id', old_value: '99', new_value: '42' }
+				] }]
 			}
 
 			return res.end(JSON.stringify({ issue }))
@@ -110,6 +120,14 @@ export async function startFixture(t) {
 			const offset = Number(url.searchParams.get('offset'))
 			const list = as === 'empty' ? [] : issues
 
+			if (as === 'webonly') {
+				const next = randomBytes(16).toString('hex')
+
+				sessions.delete(ticket)
+				sessions.set(next, as)
+				res.setHeader('Set-Cookie', '_redmine_session=' + next + '; HttpOnly; Path=/rm')
+			}
+
 			return res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({
 				total_count: list.length,
 				offset: as === 'stuck' ? 0 : offset,
@@ -147,10 +165,15 @@ export async function startFixture(t) {
 		}
 
 		if (req.url === '/rm/users/current.json') {
-			const basic = 'Basic ' + Buffer.from('basic: pass+& ').toString('base64')
+			const basic = ['basic', 'basic-no-key', 'basic-blank-key']
+			const username = login ?? basic.find(name => req.headers.authorization === 'Basic ' + Buffer.from(name + ': pass+& ').toString('base64'))
 
-			if (req.headers.authorization === basic || (login && login !== 'basic')) {
-				const user = { id: login === 'mismatch' ? 77 : login === 'another' ? 43 : 42, login: login ?? 'basic', firstname: 'Test', lastname: 'User', api_key: login === 'webonly' ? undefined : 'fixture-' + (login ?? 'basic') }
+			if (username && !basic.includes(login)) {
+				const user = { id: login === 'mismatch' ? 77 : login === 'another' ? 43 : 42, login: username, firstname: 'Test', lastname: 'User' }
+
+				if (username !== 'webonly' && username !== 'basic-no-key') {
+					user.api_key = username === 'basic-blank-key' ? '   ' : 'fixture-' + username
+				}
 
 				return res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ user }))
 			}

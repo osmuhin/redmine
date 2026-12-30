@@ -4,7 +4,7 @@ import { CookieJar, type SerializedCookieJar } from 'tough-cookie'
 export type Credentials = { login: string; password: string }
 export type WebSession = { name: string; cookies: SerializedCookieJar }
 
-export class RedmineError extends Error {
+export class RedmineAuthError extends Error {
 	status: number
 
 	constructor(status = 502) {
@@ -40,23 +40,23 @@ function webClient(base: URL, jar: CookieJar, timeout: number) {
 
 			if (response.status === 200) return { url, html: parse(await response.text()) }
 
-			await response.body?.cancel()
+			await response.body?.cancel().catch(() => {})
 
-			if (response.status === 429) throw new RedmineError(429)
-			if (response.status === 401 && form) throw new RedmineError(401)
+			if (response.status === 429) throw new RedmineAuthError(429)
+			if (response.status === 401 && form) throw new RedmineAuthError(401)
 
 			const location = response.headers.get('location')
 
-			if (!location || ![301, 302, 303].includes(response.status)) throw new RedmineError()
+			if (!location || ![301, 302, 303].includes(response.status)) throw new RedmineAuthError()
 
 			url = new URL(location, url)
 
-			if (url.origin !== base.origin || url.username || url.password || !url.pathname.startsWith(base.pathname)) throw new RedmineError()
+			if (url.origin !== base.origin || url.username || url.password || !url.pathname.startsWith(base.pathname)) throw new RedmineAuthError()
 
 			form = undefined
 		}
 
-		throw new RedmineError()
+		throw new RedmineAuthError()
 	}
 
 	async function current(basic?: Credentials) {
@@ -69,16 +69,16 @@ function webClient(base: URL, jar: CookieJar, timeout: number) {
 		const response = await fetch(url, { headers, signal, redirect: 'manual' })
 
 		if (!response.ok) {
-			await response.body?.cancel()
+			await response.body?.cancel().catch(() => {})
 
 			if (response.status === 401 && !basic) return null
 
-			throw new RedmineError(response.status === 429 ? 429 : 502)
+			throw new RedmineAuthError(response.status === 429 ? 429 : 502)
 		}
 
 		const { user } = await response.json()
 
-		if (!Number.isSafeInteger(user?.id) || user.id <= 0) throw new RedmineError()
+		if (!Number.isSafeInteger(user?.id) || user.id <= 0) throw new RedmineAuthError()
 
 		// Ответ REST с отказом или отдельной Basic-авторизацией может сбросить рабочую веб-сессию.
 		if (!basic) {
@@ -99,34 +99,42 @@ export async function loginRedmine(base: URL, credentials: Credentials) {
 	const action = new URL(form?.getAttribute('action') || page.url.href, page.url)
 	const token = form?.querySelector('input[name="authenticity_token"]')?.getAttribute('value')
 
-	if (!token || action.href !== new URL('login', base).href || form?.getAttribute('method')?.toLowerCase() !== 'post') throw new RedmineError()
-	if (form.querySelector('input[name="captcha"], input[name="twofa_code"]')) throw new RedmineError(403)
+	if (!token || action.href !== new URL('login', base).href || form?.getAttribute('method')?.toLowerCase() !== 'post') throw new RedmineAuthError()
+	if (form.querySelector('input[name="captcha"], input[name="twofa_code"]')) throw new RedmineAuthError(403)
 
 	const fields = new URLSearchParams({ authenticity_token: token, username: credentials.login, password: credentials.password })
 	const { html, url } = await web.open('login', fields)
 
 	if (html.querySelector('input[name="twofa_code"], input[name="otp"], input[name="new_password"], input[name="captcha"]') || /\/(twofa|lost_password|password)(\/|$)/.test(url.pathname)) {
-		throw new RedmineError(403)
+		throw new RedmineAuthError(403)
 	}
 
-	if (html.querySelector('input[name="password"]')) throw new RedmineError(401)
+	if (html.querySelector('input[name="password"]')) throw new RedmineAuthError(401)
 
 	const profile = html.querySelector('#loggedas a[href]')?.getAttribute('href')
 	const webId = profile && new URL(profile, base).pathname.match(/\/users\/(\d+)\/?$/)?.[1]
 
-	let user = await web.current()
+	const webUser = await web.current()
+	let user = webUser
 
 	// На старой установке REST может не принимать cookies. Сначала нужен подтверждённый веб-вход.
 	if (!user && webId && !credentials.login.includes(':')) user = await web.current(credentials)
-	if (!user || (webId && Number(webId) !== user.id) || !jar.getCookieStringSync(base.href)) throw new RedmineError()
-	if (user.login && user.login.toLowerCase() !== credentials.login.toLowerCase()) throw new RedmineError()
+	if (!user || (webId && Number(webId) !== user.id) || !jar.getCookieStringSync(base.href)) throw new RedmineAuthError()
+	if (user.login && user.login.toLowerCase() !== credentials.login.toLowerCase()) throw new RedmineAuthError()
+
+	const apiKey = typeof user.api_key === 'string' ? user.api_key.trim() || undefined : undefined
+
+	// После входа Basic не повторяется. Для следующих REST-запросов нужен рабочий способ авторизации.
+	if (!webUser && !apiKey) {
+		throw new RedmineAuthError()
+	}
 
 	const name = [user.firstname, user.lastname].filter(Boolean).join(' ').trim() || credentials.login
 
 	return {
 		user: { id: Number(user.id), name },
 		cookies: jar.serializeSync(),
-		apiKey: typeof user.api_key === 'string' ? user.api_key : undefined
+		apiKey
 	}
 }
 

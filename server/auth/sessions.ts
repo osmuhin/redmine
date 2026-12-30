@@ -103,9 +103,24 @@ export function readSession(db: DatabaseSync, token?: string) {
 	try {
 		const config = authConfig()
 		const id = Number(row.redmine_user_id)
-		const { name, cookies } = unseal<WebSession>(config, 'session:' + id + ':' + hash.toString('hex'), row.encrypted_cookies)
+		const scope = 'session:' + id + ':' + hash.toString('hex')
+		let previous = row.encrypted_cookies
+		const { name, cookies } = unseal<WebSession>(config, scope, previous)
 
-		return { user: { id, name }, cookies, base: config.base }
+		function saveCookies(updated: WebSession['cookies']) {
+			const encrypted = seal(config, scope, { name, cookies: updated })
+
+			const result = db.prepare(`
+				UPDATE sessions SET encrypted_cookies = ?
+				WHERE token_hash = ? AND encrypted_cookies = ? AND key_version = ? AND expires_at > unixepoch()
+			`).run(encrypted, hash, previous, keyVersion)
+
+			if (result.changes === 1) {
+				previous = encrypted
+			}
+		}
+
+		return { user: { id, name }, cookies, base: config.base, saveCookies }
 	} catch {
 		return null
 	}
@@ -126,7 +141,7 @@ export function readRedmineAccess(db: DatabaseSync, token?: string) {
 	try {
 		const { apiKey } = unseal<{ apiKey?: string }>(authConfig(), 'credentials:' + session.user.id, row.encrypted_data)
 
-		return { base: session.base, cookies: session.cookies, apiKey, userId: session.user.id }
+		return { base: session.base, cookies: session.cookies, saveCookies: session.saveCookies, apiKey, userId: session.user.id }
 	} catch {
 		return null
 	}

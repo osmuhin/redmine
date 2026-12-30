@@ -1,5 +1,5 @@
-import { sessionCookie } from '../../auth/http'
-import { readSession } from '../../auth/sessions'
+import { sessionCookie } from '#server/auth/http'
+import { readSession } from '#server/auth/sessions'
 
 export default defineEventHandler(event => {
 	setResponseHeader(event, 'Cache-Control', 'no-store')

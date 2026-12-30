@@ -1,6 +1,6 @@
-import { requireAuthPost, sessionCookie } from '../../auth/http'
-import { logoutRedmine } from '../../auth/redmine'
-import { readSession, revokeSession } from '../../auth/sessions'
+import { requireAuthPost, sessionCookie } from '#server/auth/http'
+import { logoutRedmine } from '#server/auth/redmine'
+import { readSession, revokeSession } from '#server/auth/sessions'
 
 export default defineEventHandler(async event => {
 	const options = requireAuthPost(event)

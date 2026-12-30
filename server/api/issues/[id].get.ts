@@ -1,8 +1,4 @@
-import { positiveId, requireRedmine } from '../../redmine/client'
-import { issueDetails } from '../../redmine/detail'
+import { positiveId, defineRedmineHandler } from '#server/redmine/context'
+import { issueDetails } from '#server/redmine/detail'
 
-export default defineEventHandler(event => {
-	const access = requireRedmine(event)
-
-	return issueDetails(access, positiveId(getRouterParam(event, 'id')))
-})
+export default defineRedmineHandler((client, event) => issueDetails(client, positiveId(getRouterParam(event, 'id'))))
