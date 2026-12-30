@@ -1,7 +1,7 @@
 import { isPositiveId } from '#shared/utils/id'
 import type { IssueDetails, IssueJournal, IssueLink } from '#shared/types/issue'
 import type { RedmineClient } from './client'
-import type { Change, Detail, LinkedIssue, Named } from './types'
+import type { Change, Detail, LinkedIssue, Named, Reference } from './types'
 import { issuePreview } from './preview.ts'
 
 const relations = new Map([
@@ -84,7 +84,7 @@ const attributes = new Map([
 ])
 
 /** Индексирует названия по ID. При совпадении ID сохраняет имя из первого источника. */
-function indexNames(items: ({ id?: number; name: string } | undefined)[]) {
+function indexNames(items: (Reference | undefined)[]) {
 	const index = new Map<number, string>()
 
 	for (const item of items) {
@@ -207,7 +207,7 @@ export async function issueDetails(client: RedmineClient, id: number): Promise<I
 		progress: issue.done_ratio ?? null,
 		spentHours: hours(issue.spent_hours),
 		estimatedHours: hours(issue.estimated_hours),
-		watchers: (issue.watchers ?? []).filter(user => user?.name).map(user => user.name),
+		watchers: (issue.watchers ?? []).flatMap(user => user?.name ? [user.name] : []),
 		customFields: (issue.custom_fields ?? []).filter(field => field != null).map(({ id, name, value }) => ({
 			name: name ?? 'Поле #' + id,
 			value: Array.isArray(value) ? value.filter(item => item != null).join(', ') : String(value ?? '')

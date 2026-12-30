@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from 'node:util'
 import { parse } from 'node-html-parser'
 import { isPositiveId, parsePositiveId } from '#shared/utils/id'
-import { discardBody, localUrl, RedmineError } from './http.ts'
+import { discardBody, localUrl, readText, RedmineError } from './http.ts'
 import { editFields, journalActions, normalize } from './journal-form.ts'
 import { validId, type Transport } from './transport.ts'
 import type { Detail, Journal } from './types.ts'
@@ -44,7 +44,7 @@ export function commentClient(http: Transport, userId: number, getIssue: (id: nu
 	 * Отсутствие раздела истории считается ошибкой, чтобы пропавший ответ не подтвердил удаление.
 	 */
 	async function history(id: number) {
-		const { journals } = await getIssue(validId(id), 'journals')
+		const { journals } = await getIssue(id, 'journals')
 
 		if (!journals) {
 			throw new RedmineError(502, 'missing_history')
@@ -62,7 +62,7 @@ export function commentClient(http: Transport, userId: number, getIssue: (id: nu
 	async function issuePage(id: number) {
 		const path = 'issues/' + validId(id)
 		const response = await http.request(path, { web: {} })
-		const html = parse(await response.text())
+		const html = parse(await readText(response))
 		const webId = getWebUserId(html, http.base)
 
 		if (webId === null) {
@@ -231,7 +231,7 @@ export function commentClient(http: Transport, userId: number, getIssue: (id: nu
 		}
 
 		const response = await http.request(path + '/edit', { web })
-		const body = editFields(await response.text(), route, current, value)
+		const body = editFields(await readText(response), route, current, value)
 
 		/** Отправляет заполненную форму как POST с переопределением метода на PUT и закрывает тело ответа. */
 		async function write() {

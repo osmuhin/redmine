@@ -3,12 +3,13 @@ import { test } from 'node:test'
 import { CookieJar } from 'tough-cookie'
 import { loginRedmine } from '../server/redmine/auth.ts'
 import { createRedmineClient } from '../server/redmine/client.ts'
+import { RedmineError } from '../server/redmine/http.ts'
 
 const base = new URL('https://example.test/rm/')
 
 /** Возвращает HTTP-заголовки, после которых соединение оборвалось до чтения тела. */
-function interrupted(status) {
-	const stream = new ReadableStream({ start: controller => controller.error(new Error('interrupted')) })
+function interrupted(status, error = new Error('interrupted')) {
+	const stream = new ReadableStream({ start: controller => controller.error(error) })
 
 	return new Response(stream, { status })
 }
@@ -194,12 +195,16 @@ test('invalid file metadata cannot trigger a download and upload tokens must be 
 })
 
 test('project resources and time entries use their own REST keys and preserve valid data', async t => {
+	const project = { id: 7, name: 'Test' }
 	const members = [{ id: 8, user: { id: 42, name: 'Author' }, roles: [{ id: 3, name: 'Developer' }] }]
 	const versions = [{ id: 2, name: 'v1' }]
 	const categories = [{ id: 5, name: 'UI' }]
 	const entry = { id: 4, spent_on: '2026-03-01', hours: '0.5', user: { id: 42 } }
 
 	const bodies = {
+		'projects.json?limit=100&offset=0': { projects: [project], offset: 0, total_count: 1 },
+		'projects/7.json': { project },
+		'projects/8.json': { project },
 		'projects/7/memberships.json?limit=100&offset=0': { memberships: members, offset: 0, total_count: 1 },
 		'projects/7/versions.json': { versions },
 		'projects/7/issue_categories.json': { issue_categories: categories },
@@ -209,6 +214,9 @@ test('project resources and time entries use their own REST keys and preserve va
 
 	const rm = client(t, path => Response.json(bodies[path]))
 
+	assert.deepEqual(await rm.projects.list(), [project])
+	assert.deepEqual(await rm.projects.get(7), project)
+	await assert.rejects(rm.projects.get(8), { statusCode: 502, code: 'invalid_response' })
 	assert.deepEqual(await rm.projects.members(7), members)
 	assert.deepEqual(await rm.projects.versions(7), versions)
 	assert.deepEqual(await rm.projects.categories(7), categories)
@@ -257,6 +265,8 @@ test('invalid path segments, foreign redirects and upstream validation errors do
 	})
 
 	await assert.rejects(async () => rm.issues.get('../admin'), { statusCode: 400 })
+	await assert.rejects(rm.comments.add(0, 'Test'), { statusCode: 400, code: 'invalid_id' })
+	assert.equal(requests, 0)
 	await assert.rejects(async () => rm.issues.update(5, { subject: 'Test' }), { statusCode: 502 })
 	await assert.rejects(async () => rm.timeEntries.create({ project_id: 7, hours: 2 }), error => error.statusCode === 422 && !error.message.includes('sensitive'))
 	assert.equal(requests, 2)
@@ -300,6 +310,28 @@ test('login and authenticated requests hide network failure details', async t =>
 	await assert.rejects(loginRedmine(base, { login: 'test', password: 'demo' }), failure)
 	await assert.rejects(rm.currentUser(), failure)
 })
+
+test('a rejected login uses the same safe error type as authenticated requests', async t => {
+	client(t, () => new Response('private upstream details', { status: 429 }))
+
+	await assert.rejects(loginRedmine(base, { login: 'test', password: 'demo' }), error =>
+		error instanceof RedmineError && error.statusCode === 429 && !error.message.includes('private'))
+})
+
+for (const [cause, statusCode] of [
+	[new Error('private upstream details'), 502],
+	[new DOMException('private upstream details', 'TimeoutError'), 504],
+	[new DOMException('private upstream details', 'AbortError'), 504]
+]) {
+	test('a response stream ending with ' + cause.name + ' is handled consistently for HTML and JSON', async t => {
+		const rm = client(t, () => interrupted(200, cause))
+		const expected = { statusCode, code: 'network', message: 'network' }
+
+		await assert.rejects(rm.currentUser(), expected)
+		await assert.rejects(rm.comments.permissions(7), expected)
+		await assert.rejects(loginRedmine(base, { login: 'test', password: 'demo' }), expected)
+	})
+}
 
 test('login and authenticated requests reject malformed profile JSON without exposing its contents', async t => {
 	const rm = client(t, (path, req) => {
@@ -515,6 +547,10 @@ function journals(t, options = {}) {
 		assert.equal(req.headers.get('referer'), base + 'issues/7')
 
 		if (path === 'journals/8/edit') {
+			if (options.interruptedForm) {
+				return interrupted(200)
+			}
+
 			const action = options.wrongForm ? 'https://other.invalid/journals/8' : '/rm/journals/8'
 			const notes = options.changedForm ? 'changed' : "First &amp; &lt;test&gt;\n'second'"
 
@@ -635,7 +671,7 @@ for (const details of [[], [{ name: 'status_id', old_value: '1', new_value: '2' 
 	})
 }
 
-for (const [mode, status] of Object.entries({ expired: 401, other: 403, denied: 403, wrongForm: 502, changedForm: 409, unchanged: 502 })) {
+for (const [mode, status] of Object.entries({ expired: 401, other: 403, denied: 403, wrongForm: 502, interruptedForm: 502, changedForm: 409, unchanged: 502 })) {
 	test('edit respects ' + mode + ' and never resends', async t => {
 		const { rm, original, writes } = journals(t, { [mode]: true })
 

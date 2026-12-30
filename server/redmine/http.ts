@@ -35,12 +35,19 @@ export function localUrl(base: URL, path: string, from = base) {
 	return url
 }
 
+/** Тайм-аут может сработать и после получения заголовков, пока читается тело ответа. */
+function networkError(error: unknown, signal?: AbortSignal) {
+	const timeout = signal?.aborted || (error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError'))
+
+	return new RedmineError(timeout ? 504 : 502, 'network')
+}
+
 /** Выполняет один запрос без автоматических переходов. Вызывающий код решает, как обработать статус и cookies. */
 export async function send(url: URL, options: { headers: Headers; signal: AbortSignal; method?: string; body?: BodyInit }) {
 	try {
 		return await fetch(url, { ...options, redirect: 'manual' })
-	} catch {
-		throw new RedmineError(options.signal.aborted ? 504 : 502, 'network')
+	} catch (error) {
+		throw networkError(error, options.signal)
 	}
 }
 
@@ -51,10 +58,21 @@ export function applyCookies(jar: CookieJar, url: URL, response: Response) {
 	}
 }
 
+/** Читает HTML или JSON, скрывая подробности сетевого сбоя. */
+export async function readText(response: Response) {
+	try {
+		return await response.text()
+	} catch (error) {
+		throw networkError(error)
+	}
+}
+
 /** Заменяет ошибку разбора JSON, которая может содержать фрагмент ответа Redmine. */
 export async function readJson<T>(response: Response): Promise<T> {
+	const text = await readText(response)
+
 	try {
-		return await response.json()
+		return JSON.parse(text)
 	} catch {
 		throw new RedmineError(502, 'invalid_response')
 	}
