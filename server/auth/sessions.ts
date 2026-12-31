@@ -18,20 +18,11 @@ export function authConfig() {
 		base.pathname += '/'
 	}
 
-	if (base.username || base.password || base.search || base.hash || key.length !== 32) {
+	if (!['http:', 'https:'].includes(base.protocol) || base.username || base.password || base.search || base.hash || key.length !== 32) {
 		throw new Error('Invalid auth configuration')
 	}
 
-	if (base.protocol !== 'https:' && !isLocalHttp(base)) {
-		throw new Error('Redmine requires HTTPS')
-	}
-
 	return { base, key }
-}
-
-/** Разрешает локальную разработку по HTTP на `localhost` и адресах обратной связи IPv4 и IPv6. */
-export function isLocalHttp(url: URL) {
-	return url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
 }
 
 type Config = ReturnType<typeof authConfig>
@@ -142,7 +133,7 @@ export type StoredCredentials = Credentials & { apiKey?: string }
 
 /**
  * В одной транзакции обновляет зашифрованные реквизиты пользователя и создаёт сессию устройства.
- * Удаляет истёкшие записи и отзывает переданный предыдущий токен. У других устройств остаются свои cookies.
+ * При восстановлении заблокированных реквизитов отзывает все прежние сессии этого пользователя.
  *
  * @param login - Результат успешного входа в Redmine с подтверждённым ID.
  * @param previous - Старый токен обёртки из браузера, если он есть.
@@ -167,11 +158,18 @@ export function createSession(db: DatabaseSync, config: Config, credentials: Sto
 			confirmGrant(db, id, grant)
 		}
 
-		const user = db.prepare('SELECT id, yandex_id, yandex_prompted_at FROM users WHERE redmine_user_id = ?').get(id)
-		const userId = user?.id
+		const user = db.prepare(`
+			SELECT users.id, yandex_id, yandex_prompted_at, redmine_credentials.status
+			FROM users LEFT JOIN redmine_credentials ON user_id = users.id
+			WHERE redmine_user_id = ?
+		`).get(id)
 
-		if (!user || typeof userId !== 'number') {
+		if (typeof user?.id !== 'number') {
 			throw new Error('Missing local user')
+		}
+
+		if (user.status === 'reauth_required') {
+			db.prepare('DELETE FROM sessions WHERE user_id = ?').run(user.id)
 		}
 
 		// Автовход использует сохранённый пароль. Повторное шифрование тех же данных
@@ -182,7 +180,7 @@ export function createSession(db: DatabaseSync, config: Config, credentials: Sto
 			db.prepare(`
 				INSERT INTO redmine_credentials (user_id, encrypted_data, key_version) VALUES (?, ?, ?)
 				ON CONFLICT(user_id) DO UPDATE SET encrypted_data = excluded.encrypted_data, key_version = excluded.key_version, status = 'active'
-			`).run(userId, secrets, keyVersion)
+			`).run(user.id, secrets, keyVersion)
 		}
 
 		db.prepare('DELETE FROM sessions WHERE expires_at <= unixepoch()').run()
@@ -194,7 +192,7 @@ export function createSession(db: DatabaseSync, config: Config, credentials: Sto
 		db.prepare(`
 			INSERT INTO sessions (token_hash, user_id, method, expires_at, encrypted_cookies, key_version)
 			VALUES (?, ?, ?, unixepoch() + ?, ?, ?)
-		`).run(hash, userId, method, sessionLifetime, cookies, keyVersion)
+		`).run(hash, user.id, method, sessionLifetime, cookies, keyVersion)
 
 		db.exec('COMMIT')
 

@@ -114,6 +114,13 @@ test('a null subject uses the issue number without hiding the rest of the list',
 	assert.deepEqual((await rm.issues.list()).map(issue => issue.subject), ['Задача #7', 'Test'])
 })
 
+test('an invalid ID fails the item schema even when its subject needs a fallback', async t => {
+	const issues = [{ id: '7', subject: null }]
+	const rm = client(t, () => Response.json({ issues, offset: 0, total_count: 1 }))
+
+	await assert.rejects(rm.issues.list(), { statusCode: 502, code: 'invalid_response' })
+})
+
 test('a null subject does not block a verified attachment download', async t => {
 	const issue = { id: 7, subject: null, attachments: [{ id: 8, filename: 'report.txt' }] }
 	const rm = client(t, path => path === 'attachments/download/8/report.txt' ? new Response('Report') : Response.json({ issue }))

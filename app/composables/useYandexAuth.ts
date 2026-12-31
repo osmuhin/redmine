@@ -27,8 +27,6 @@ export function useYandexAuth() {
 			error.value = 'Настройки входа изменились. Обновите страницу.'
 		} else if (status === 429) {
 			error.value = messages.limited
-		} else if (status === 403) {
-			error.value = 'Проверьте, требуется ли дополнительное подтверждение в Redmine.'
 		} else {
 			error.value = fallback
 		}

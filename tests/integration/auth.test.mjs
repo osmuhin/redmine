@@ -1,8 +1,39 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
+import { once } from 'node:events'
+import { request } from 'node:http'
 import { DatabaseSync } from 'node:sqlite'
 import { test } from 'node:test'
 import { startFixture } from './redmine.mjs'
+
+test('password and Yandex login use the public HTTP or HTTPS origin on a LAN host', async t => {
+	const { url } = await startFixture(t, { yandex: true })
+	const host = '192.168.1.10:3000'
+
+	for (const protocol of ['http', 'https']) {
+		const origin = protocol + '://' + host
+		const headers = { host, origin, 'content-type': 'application/json' }
+
+		async function post(path, body) {
+			const req = request(url + '/api/auth/' + path, { method: 'POST', headers })
+
+			req.end(JSON.stringify(body))
+
+			const [res] = await once(req, 'response')
+
+			assert.equal(res.statusCode, 200)
+			assert.equal(res.headers['set-cookie'][0].includes('; Secure'), protocol === 'https')
+
+			return new Response(res).json()
+		}
+
+		const login = await post('login', { login: 'first', password: ' pass+& ' })
+		const yandex = await post('yandex/start', { mode: 'login' })
+
+		assert.equal(login.user.id, 42)
+		assert.equal(new URL(yandex.url).searchParams.get('redirect_uri'), origin + '/api/auth/yandex/callback')
+	}
+})
 
 test('Redmine password login through the built Nuxt server', { timeout: 30000 }, async t => {
 	const { url, database, sessions, auth } = await startFixture(t)
@@ -42,13 +73,13 @@ test('Redmine password login through the built Nuxt server', { timeout: 30000 },
 		return cookies[0].split(';')[0]
 	}
 
-	await t.test('rejects invalid input, foreign origins, a repeated login form, MFA and inconsistent identity', async () => {
+	await t.test('rejects invalid input, foreign origins, a repeated login form, required password changes and inconsistent identity', async () => {
 		for (const [login, password, status, origin] of [
 			['', 'a', 400],
 			['test', 123, 400],
 			['test', ' pass+& ', 403, 'https://other.invalid'],
 			['test', 'bad', 401],
-			['mfa', ' pass+& ', 403],
+			['change-password', ' pass+& ', 403],
 			['basic-no-key', ' pass+& ', 502],
 			['basic-blank-key', ' pass+& ', 502],
 			['foreign-profile', ' pass+& ', 502],

@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util'
 import { parse } from 'node-html-parser'
-import { isPositiveId, parsePositiveId } from '#shared/utils/id'
+import { parsePositiveId } from '#shared/utils/id'
 import { discardBody, localUrl, readText, RedmineError } from './http.ts'
 import { editFields, isEnabled, journalActions, normalize } from './journal-form.ts'
 import { validId, type Transport } from './transport.ts'
@@ -192,7 +192,7 @@ export function commentClient(http: Transport, userId: number, getIssue: (id: nu
 		}
 
 		// Без ID автора до записи невозможно подтвердить, что после неё автор сохранился.
-		if (!isPositiveId(current.user?.id)) {
+		if (current.user?.id == null) {
 			throw new RedmineError(502, 'invalid_response')
 		}
 

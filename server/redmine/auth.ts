@@ -124,10 +124,6 @@ export async function loginRedmine(base: URL, credentials: Credentials) {
 		throw new RedmineError(502, 'invalid_response')
 	}
 
-	if (form.querySelector('input[name="captcha"], input[name="twofa_code"]')) {
-		throw new RedmineError(403)
-	}
-
 	const fields = new URLSearchParams({ authenticity_token: token, username: credentials.login, password: credentials.password })
 	const guestCookies = jar.getCookieStringSync(base.href)
 	let checkingProfile = false
@@ -135,7 +131,7 @@ export async function loginRedmine(base: URL, credentials: Credentials) {
 	try {
 		const { html, url } = await web.open('login', fields)
 
-		if (html.querySelector('input[name="twofa_code"], input[name="otp"], input[name="new_password"], input[name="captcha"]') || /\/(twofa|lost_password|password)(\/|$)/.test(url.pathname)) {
+		if (html.querySelector('input[name="new_password"]') || /\/(lost_password|password)(\/|$)/.test(url.pathname)) {
 			throw new RedmineError(403)
 		}
 

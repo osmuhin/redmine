@@ -217,8 +217,8 @@ export async function startFixture(t, { yandex = false } = {}) {
 				return res.end(form)
 			}
 
-			if (body.get('username') === 'mfa') {
-				return res.end('<input name="twofa_code">')
+			if (body.get('username') === 'change-password') {
+				return res.end('<input type="password" name="new_password">')
 			}
 
 			if (body.get('username') === 'redirect') {

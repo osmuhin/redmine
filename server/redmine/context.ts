@@ -62,7 +62,7 @@ export async function readIssueChange(event: H3Event, userId: number, field: 'st
 	const fromId = body?.fromId
 	const unassigned = field === 'assigneeId' && fromId === null
 
-	if (!isPositiveId(body?.userId) || !isPositiveId(targetId) || (!unassigned && !isPositiveId(fromId))) {
+	if (!isPositiveId(targetId) || (!unassigned && !isPositiveId(fromId))) {
 		throw createError({ statusCode: 400 })
 	}
 

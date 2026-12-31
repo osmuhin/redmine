@@ -15,7 +15,7 @@ export default defineRedmineHandler(async (client, event) => {
 	let hours = 0
 
 	for (const entry of entries) {
-		if (entry.user?.id !== client.userId || entry.spent_on !== date) {
+		if (entry.user.id !== client.userId || entry.spent_on !== date) {
 			continue
 		}
 

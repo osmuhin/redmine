@@ -385,6 +385,35 @@ for (const [step, status] of [['loginStatus', 403], ['basicStatus', 401], ['basi
 	})
 }
 
+test('restoring blocked credentials revokes only the old sessions of this account', async t => {
+	const { linked, start, post, get, session, auth } = await setup(t)
+	const first = await linked()
+	const finish = await start()
+	const second = cookie(await finish('101'))
+	const other = cookie(await post('login', { login: 'another', password }))
+
+	assert.equal((await session(first)).user.id, 42)
+	assert.equal((await session(second)).user.id, 42)
+
+	auth.loginStatus = 403
+
+	const retry = await start()
+
+	assert.equal((await retry('101')).headers.get('location'), '/login/yandex/link-account')
+	assert.equal((await get('/api/issues', first)).status, 401)
+	delete auth.loginStatus
+
+	const recovered = cookie(await post('login', { login: 'first', password }))
+
+	assert.equal((await get('/api/issues', recovered)).status, 200)
+	assert.equal((await session(other)).user.id, 43)
+
+	for (const token of [first, second]) {
+		assert.equal((await get('/api/issues', token)).status, 401)
+		assert.equal((await session(token)).user, null)
+	}
+})
+
 test('inactive credentials allow password confirmation but block API access and automatic login', async t => {
 	const { db, linked, get, start, post } = await setup(t)
 	const current = await linked()

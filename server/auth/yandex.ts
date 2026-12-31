@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import { isLocalHttp, tokenHash } from './sessions'
+import { tokenHash } from './sessions'
 
 export const yandexEnabled = () => !!(process.env.YANDEX_CLIENT_ID && process.env.YANDEX_CLIENT_SECRET)
 
@@ -7,7 +7,7 @@ export function startAuthorization(origin: URL) {
 	const redirect = origin.origin + '/api/auth/yandex/callback'
 	const registered = process.env.YANDEX_REDIRECT_URI
 
-	if (!yandexEnabled() || (registered ? redirect !== registered : !isLocalHttp(origin))) {
+	if (!yandexEnabled() || (registered && redirect !== registered)) {
 		throw createError({ statusCode: 503 })
 	}
 

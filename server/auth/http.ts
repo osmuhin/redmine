@@ -1,11 +1,11 @@
 import type { H3Event } from 'h3'
 import type { Credentials } from '#server/redmine/auth'
-import { isLocalHttp, readSession } from './sessions'
+import { readSession } from './sessions'
 
 export const sessionCookie = 'redmine_wrapper'
 
 export function cookieOptions(url: URL) {
-	return { path: '/', httpOnly: true, secure: !isLocalHttp(url), sameSite: 'lax' as const }
+	return { path: '/', httpOnly: true, secure: url.protocol === 'https:', sameSite: 'lax' as const }
 }
 
 export function getAuthSession(event: H3Event) {
@@ -38,7 +38,7 @@ export function requireRecentPassword(event: H3Event, userId: unknown) {
 }
 
 /**
- * Проверяет источник запроса к авторизации и требует JSON. HTTP разрешён только для локального адреса.
+ * Проверяет источник запроса к авторизации и требует JSON.
  *
  * @returns Проверенный источник и параметры установки или удаления сессионной cookie с учётом протокола.
  * @throws Ошибку 403 при несовпадении источника и 415 при неподдерживаемом типе содержимого.
@@ -46,16 +46,10 @@ export function requireRecentPassword(event: H3Event, userId: unknown) {
 export function requireAuthPost(event: H3Event) {
 	setResponseHeader(event, 'Cache-Control', 'no-store')
 
-	const origin = getRequestHeader(event, 'origin')
+	const url = URL.parse(getRequestHeader(event, 'origin') ?? '')
 	const site = getRequestHeader(event, 'sec-fetch-site')
 
-	if (!origin || !URL.canParse(origin) || (site && site !== 'same-origin')) {
-		throw createError({ statusCode: 403 })
-	}
-
-	const url = new URL(origin)
-
-	if (url.host !== getRequestHost(event) || (url.protocol !== 'https:' && !isLocalHttp(url))) {
+	if (!url || !['http:', 'https:'].includes(url.protocol) || url.host !== getRequestHost(event) || (site && site !== 'same-origin')) {
 		throw createError({ statusCode: 403 })
 	}
 

@@ -87,18 +87,14 @@ export type Created<K extends keyof typeof created> = InferType<typeof created[K
 
 /** Для чтения заменяем только явный null. Отсутствующую тему и неверный тип отклонит схема. */
 export function normalizeIssueSubject(issue: Record<string, unknown>) {
-	if (issue.subject === null && isPositiveId(issue.id)) {
+	if (issue.subject === null && typeof issue.id === 'number') {
 		issue.subject = 'Задача #' + issue.id
 	}
 }
 
 /** Проверяет запись списка до добавления в общий индекс по ID. */
 export function checkedItem<K extends Collection>(collection: K, item: unknown): CollectionItem<K> {
-	if (!isRecord(item) || !isPositiveId(item.id)) {
-		throw new RedmineError(502, 'invalid_page')
-	}
-
-	if (collection === 'issues') {
+	if (collection === 'issues' && isRecord(item)) {
 		normalizeIssueSubject(item)
 	}
 
