@@ -50,7 +50,7 @@ function rankItems<T extends SelectItem>(items: readonly T[], query: string) {
 export function useSelectItems<T extends SelectItem>(
 	getItems: () => SelectItems<T>,
 	model: Ref<T['id'] | null>,
-	options: { grouped?: boolean } = {}
+	options: { grouped?: boolean; loading?: boolean } = {}
 ) {
 	const query = ref('')
 	const highlightedId = shallowRef<T['id'] | null>(null)
@@ -63,15 +63,17 @@ export function useSelectItems<T extends SelectItem>(
 
 	// Выбранный вариант должен оставаться в поле, даже если его нет в результатах поиска.
 	const selected = computed(() => all.value.find(item => item.id === model.value))
-	const items = computed(() => rankItems(all.value, query.value))
+	const items = computed(() => options.loading ? [] : rankItems(all.value, query.value))
 
 	// При поиске объединяем группы, чтобы совпадения в начале строки из любой группы шли первыми.
 	const groups = computed<readonly SelectGroup<T>[]>(() => {
+		if (!items.value.length) return []
+
 		const source = getItems()
 
 		if (!query.value.trim() && isGrouped(source, options.grouped)) return source.filter(group => group.items.length)
 
-		return items.value.length ? [{ items: items.value }] : []
+		return [{ items: items.value }]
 	})
 
 	// Стрелки перемещают подсветку сквозь границы групп, пропуская недоступные пункты.

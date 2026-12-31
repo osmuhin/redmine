@@ -4,14 +4,10 @@
 			<TasksNumber class="font-bold" :id="task.id" />
 
 			<template v-if="issue">
-				<TasksStatus :status="issue.status" />
+				<slot name="status"><TasksStatus :status="issue.status" /></slot>
 				<span class="text-secondary">{{ issue.type }}</span>
 
-				<span class="flex items-center gap-2 font-semibold text-body lg:order-last lg:w-full">
-					<UiAvatar class="size-6 bg-accent-soft text-[10px] text-link" v-if="issue.assignee" :name="issue.assignee" aria-hidden="true" />
-					<span class="font-normal text-secondary">Назначена</span>
-					{{ issue.assignee || 'Никому' }}
-				</span>
+				<slot name="assignee" />
 
 				<UiBadge class="text-warning" v-if="issue.private">Приватная</UiBadge>
 			</template>

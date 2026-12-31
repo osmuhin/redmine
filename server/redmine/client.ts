@@ -1,5 +1,6 @@
 import { commentClient } from './comments.ts'
 import { discardBody, isHtml, isRecord, RedmineError } from './http.ts'
+import { issueAssignees, issueForm, issueStatuses } from './issue-form.ts'
 import * as responses from './responses.ts'
 import { transport, validId, type Access } from './transport.ts'
 import type { IssueFields, IssueFilters, NewTimeEntry, RelationType, TimeFields, TimeFilters, Upload } from './types.ts'
@@ -114,6 +115,11 @@ export function createRedmineClient(access: Access) {
 	}
 
 	const issues = {
+		async options(id: number) {
+			const { form } = await issueForm(http, access.userId, id)
+
+			return { statuses: issueStatuses(form), assignees: issueAssignees(form) }
+		},
 		/** Собирает все страницы задач по фильтрам Redmine и объединяет дубли по ID. */
 		list: (filters: IssueFilters = {}, signal?: AbortSignal) => http.list('issues', filters, 'issues.json', signal),
 		/**

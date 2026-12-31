@@ -10,7 +10,7 @@ interface SelectControls {
 
 /** Связывает выбор варианта с нативным поповером, клавиатурой и фокусом. */
 export function useSelectMenu<T extends SelectItem>(
-	props: { items: SelectItems<T>; grouped?: boolean; disabled?: boolean; searchable?: boolean },
+	props: { items: SelectItems<T>; grouped?: boolean; disabled?: boolean; searchable?: boolean; loading?: boolean },
 	model: Ref<T['id'] | null>,
 	{ trigger, panel, search, listId }: SelectControls
 ) {
@@ -66,8 +66,6 @@ export function useSelectMenu<T extends SelectItem>(
 	// При открытии с клавиатуры beforetoggle может сработать до того, как поле примет фокус.
 	function onToggle(event: ToggleEvent) {
 		open.value = event.newState === 'open'
-
-		if (open.value) resetSearch()
 	}
 
 	function close(restoreFocus = true) {
@@ -120,5 +118,5 @@ export function useSelectMenu<T extends SelectItem>(
 	// Наведение меняет подсветку, но не должно двигать список под курсором.
 	watch([open, enabled, query], scrollToActive, { flush: 'post' })
 
-	return { open, query, selected, groups, active, activeId, itemId, highlight, choose, onToggle, onKeydown }
+	return { open, query, selected, groups, active, activeId, itemId, highlight, choose, resetSearch, onToggle, onKeydown }
 }

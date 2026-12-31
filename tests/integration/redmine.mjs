@@ -20,12 +20,14 @@ const account = '<meta name="csrf-token" content="sign-out"><div id="loggedas"><
  *
  * @returns Адрес приложения, путь к БД, веб-сессии и журнал обращений к тестовому Redmine.
  */
-export async function startFixture(t, { yandex = false } = {}) {
+export async function startFixture(t, { yandex = false, onRequest } = {}) {
 	const sessions = new Map()
 	const requests = []
 	const outdated = new Set()
 	const auth = {}
 	const download = { send: response => response.end('test document') }
+	const assignment = { id: 45, writes: [] }
+	const status = { id: 1, writes: [], options: ['Новая', 'В работе', 'Решена'] }
 
 	const issues = [
 		{ id: 197132, subject: 'Primary test issue', author: { name: 'Author' }, tracker: { name: 'Ошибка' }, priority: { name: 'Обычная' }, status: { name: 'К выкладке' }, project: { name: 'Test' }, updated_on: '2026-12-01T22:15:00Z', due_date: '2026-12-29', description: 'private description' },
@@ -47,6 +49,27 @@ export async function startFixture(t, { yandex = false } = {}) {
 		const as = key?.startsWith('fixture-') ? key.slice(8) : login
 		const detail = url.pathname.match(/^\/rm\/issues\/(\d+)\.json$/)
 
+		onRequest?.({ as, method: req.method, path: url.pathname })
+
+		if (url.pathname === '/rm/issues/701') {
+			if (!login) return res.writeHead(401).end()
+
+			const options = status.options.map((name, i) => `<option value="${i + 1}" ${status.id === i + 1 ? 'selected' : ''}>${name}</option>`).join('')
+
+			const profile = login === 'another' ? account.replace('users/42', 'users/43') : account
+
+			return res.end(profile + `<form id="issue-form" action="/rm/issues/701" method="post">
+				<input name="_method" value="patch">
+				<select name="issue[assigned_to_id]" ${assignment.disabled ? 'disabled' : ''}>
+					<option value=""></option>
+					<option value="42">&lt;&lt; я &gt;&gt;</option>
+					${[42, 43, 44, 45, 46].map(id => `<option value="${id}" ${assignment.id === id ? 'selected' : ''}>User ${id}</option>`).join('')}
+					<optgroup disabled><option value="99">Hidden</option></optgroup>
+				</select>
+				<select name="issue[status_id]" ${status.disabled ? 'disabled' : ''}>${options}<option value="99" disabled>Нет доступа</option></select>
+			</form>`)
+		}
+
 		if (detail) {
 			requests.push({ as, params: Object.fromEntries(url.searchParams) })
 
@@ -54,6 +77,41 @@ export async function startFixture(t, { yandex = false } = {}) {
 
 			if (!as || as === 'another') {
 				return res.writeHead(403).end('hidden-field')
+			}
+
+			if (id === 701) {
+				if (req.method === 'PUT') {
+					const payload = JSON.parse(data)
+
+					if ('assigned_to_id' in payload.issue) {
+						if (assignment.disabled || payload.issue.assigned_to_id === 99) return res.writeHead(403).end('hidden-field')
+
+						assignment.writes.push(payload)
+
+						assignment.id = payload.issue.assigned_to_id
+
+						if (assignment.interrupt) return res.destroy()
+
+						return res.writeHead(204).end()
+					}
+
+					if (status.disabled || payload.issue.status_id === 99) return res.writeHead(403).end('hidden-field')
+
+					status.writes.push(payload)
+
+					if (status.reject) return res.writeHead(422).end('hidden-field')
+					if (!status.ignore) status.id = payload.issue.status_id
+					if (status.interrupt) return res.destroy()
+
+					return res.writeHead(204).end()
+				}
+
+				return res.end(JSON.stringify({ issue: {
+					id, subject: 'Status test', status: { id: status.id, name: status.options[status.id - 1] },
+					author: { id: 43, name: 'User 43' },
+					assigned_to: assignment.id ? { id: assignment.id, name: 'User ' + assignment.id } : null,
+					journals: [...status.writes, ...assignment.writes].map((_, index) => ({ id: index + 1, user: { id: 44, name: 'User 44' }, notes: 'Updated' }))
+				} }))
 			}
 
 			if (id === 404) {
@@ -321,7 +379,7 @@ export async function startFixture(t, { yandex = false } = {}) {
 		const url = line.match(/Listening on (http:\/\/127\.0\.0\.1:\d+)/)?.[1]
 
 		if (url) {
-			return { url, database, sessions, requests, outdated, auth, download }
+			return { url, database, sessions, requests, outdated, auth, download, status, assignment }
 		}
 	}
 

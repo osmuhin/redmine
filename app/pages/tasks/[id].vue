@@ -42,7 +42,15 @@
 				<TasksNumber :id="task.id" />
 			</nav>
 
-			<TasksSummary :issue />
+			<TasksSummary :issue>
+				<template v-if="issue && userId && issue.statusId" #status>
+					<TasksStatusSelect :issue :saving="savingStatus" :items="options?.statuses" :loading="loadingOptions" @toggle="retryOptions" @change="changeStatus" />
+				</template>
+
+				<template v-if="issue && userId" #assignee>
+					<TasksAssigneeSelect :issue :user-id="userId" :saving="savingAssignee" :items="options?.assignees" :loading="loadingOptions" @toggle="retryOptions" @change="changeAssignee" />
+				</template>
+			</TasksSummary>
 
 			<TasksProject v-if="demo || issue?.projectDescription" :key="userId" :project="task.project" :user-id="userId">
 				<TasksTextile v-if="issue" :text="issue.projectDescription" />
@@ -76,6 +84,8 @@
 
 <script setup lang="ts">
 
+import { useToastManager } from 'reka-ui'
+import type { IssueDetails, IssueOptions } from '#shared/types/issue'
 import { parsePositiveId } from '#shared/utils/id'
 import { demoProjectResources, task1842 } from '~/data/tasks'
 
@@ -88,6 +98,7 @@ definePageMeta({
 const id = Number(useRoute().params.id)
 const today = useLocalDay()
 const session = useAuthSession()
+const toast = useToastManager()
 
 const userId = computed(() => session.data.value?.user?.id)
 const guest = computed(() => session.status.value === 'success' && session.data.value?.user === null)
@@ -123,6 +134,93 @@ const message = computed(() => {
 
 	return 'Не удалось загрузить задачу из Redmine.'
 })
+
+const menus = useFetch(`/api/issues/${id}/options`, {
+	server: false,
+	immediate: false,
+	retry: 0,
+	transform({ statuses, assignees }: IssueOptions) {
+		const statusChanged = statuses.currentId && statuses.currentId !== issue.value?.statusId
+		const assigneeChanged = assignees.items.length && assignees.currentId !== issue.value?.assigneeId
+
+		if (statusChanged || assigneeChanged) {
+			toast.add({ status: 'error', title: 'Данные задачи изменились', description: 'Обновите страницу, чтобы увидеть актуальные данные.' })
+		}
+
+		return {
+			statuses: statuses.currentId && !statusChanged ? statuses.items : [],
+			assignees: assigneeChanged ? [] : assignees.items
+		}
+	}
+})
+
+const options = menus.data
+
+const loadingOptions = computed(() => menus.status.value === 'pending')
+
+const { run: saveStatus, pending: savingStatus } = useTaskAction('Статус не подтверждён', menus.clear)
+const { run: saveAssignee, pending: savingAssignee } = useTaskAction('Назначение не подтверждено', menus.clear)
+
+let needsOptionsRefresh = false
+
+function refreshOptions() {
+	needsOptionsRefresh = false
+	menus.clear()
+
+	if (issue.value) menus.execute()
+}
+
+watch(() => issue.value?.id, refreshOptions, { immediate: true })
+
+// При параллельных записях ждём оба ответа, даже если один из них завершился ошибкой.
+watch([savingStatus, savingAssignee], () => {
+	if (needsOptionsRefresh && !savingStatus.value && !savingAssignee.value) refreshOptions()
+})
+
+watch(menus.error, cause => {
+	if (cause) toast.add({ status: 'error', title: 'Не удалось загрузить статусы и исполнителей', description: normalizeTaskError(cause, 'read') })
+})
+
+function retryOptions(open: boolean) {
+	if (open && !options.value && !loadingOptions.value) menus.execute()
+}
+
+function changeStatus(fields: Pick<IssueDetails, 'statusId' | 'status'>) {
+	if (!issue.value) return
+
+	return saveStatus(async () => {
+		await $fetch(`/api/issues/${id}/status`, {
+			method: 'POST',
+			body: { userId: userId.value, statusId: fields.statusId },
+			retry: 0
+		})
+
+		updateIssue(fields)
+		toast.add({ status: 'success', title: 'Статус изменён', description: fields.status })
+	})
+}
+
+function changeAssignee(fields: Pick<IssueDetails, 'assigneeId' | 'assignee'>) {
+	if (!issue.value) return
+
+	return saveAssignee(async () => {
+		await $fetch(`/api/issues/${id}/assignee`, {
+			method: 'POST',
+			body: { userId: userId.value, assigneeId: fields.assigneeId },
+			retry: 0
+		})
+
+		updateIssue(fields)
+	})
+}
+
+function updateIssue(fields: Pick<IssueDetails, 'statusId' | 'status'> | Pick<IssueDetails, 'assigneeId' | 'assignee'>) {
+	if (!issue.value) return
+
+	request.data.value = { ...issue.value, ...fields }
+	needsOptionsRefresh = true
+	clearNuxtData('my-issues')
+}
 
 /** Повторяет проверку сессии, если она завершилась ошибкой. В остальных случаях заново запрашивает карточку. */
 function retry() {

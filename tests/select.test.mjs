@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { ref } from 'vue'
+import { reactive, ref } from 'vue'
 import { useSelectItems } from '../app/composables/ui/useSelectItems.ts'
 
 const people = [
@@ -9,6 +9,22 @@ const people = [
 	{ id: 2, label: 'Ирина Белова' },
 	{ id: 3, label: 'Ирина Орлова' }
 ]
+
+test('loading keeps the selected label and search query without offering stale options', () => {
+	const options = reactive({ loading: true })
+	const { query, selected, groups, active, move } = useSelectItems(() => [{ items: people }], ref(0), options)
+
+	assert.equal(selected.value.label, 'Виктор Смирнов')
+	assert.deepEqual(groups.value, [])
+	move(1)
+	assert.equal(active.value, undefined)
+
+	query.value = 'Орлова'
+	assert.deepEqual(groups.value, [])
+	options.loading = false
+	assert.equal(active.value.id, 3)
+	assert.equal(groups.value[0].items.length, 1)
+})
 
 test('search ranks prefixes, words and substrings without reordering ties', () => {
 	const { query, items, active } = useSelectItems(() => people, ref(null))

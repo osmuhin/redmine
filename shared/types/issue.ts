@@ -1,3 +1,13 @@
+interface IssueMenu {
+	currentId: number | null
+	items: { id: number; label: string }[]
+}
+
+export interface IssueOptions {
+	statuses: IssueMenu
+	assignees: IssueMenu
+}
+
 export interface IssuePreview {
 	id: number
 	title: string
@@ -29,8 +39,12 @@ export interface IssueJournal {
 }
 
 export interface IssueDetails extends IssuePreview {
+	statusId: number | null
 	description: string
 	projectDescription: string
+	authorId: number | null
+	assigneeId: number | null
+	participantIds: number[]
 	assignee: string | null
 	priority: string | null
 	category: string | null

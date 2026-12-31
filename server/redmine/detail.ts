@@ -1,3 +1,4 @@
+import { isPositiveId } from '#shared/utils/id'
 import type { IssueDetails, IssueJournal, IssueLink } from '#shared/types/issue'
 import type { RedmineClient } from './client'
 import type { Change, ChangeValue, Detail, LinkedIssue, Named, Reference } from './types'
@@ -202,9 +203,13 @@ export async function issueDetails(client: RedmineClient, id: number): Promise<I
 
 	return {
 		...issuePreview(issue),
+		statusId: issue.status?.id ?? null,
 		...linked,
 		description: issue.description ?? '',
 		projectDescription: project?.description ?? '',
+		authorId: issue.author?.id ?? null,
+		assigneeId: issue.assigned_to?.id ?? null,
+		participantIds: participantIds(issue),
 		assignee: issue.assigned_to?.name ?? null,
 		priority: issue.priority?.name ?? null,
 		category: issue.category?.name ?? null,
@@ -226,4 +231,25 @@ export async function issueDetails(client: RedmineClient, id: number): Promise<I
 		}] : []),
 		journals
 	}
+}
+
+/** Учитываем авторов записей и исполнителей из доступной истории задачи. */
+function participantIds(issue: Detail) {
+	const ids = new Set<number>()
+
+	if (issue.assigned_to?.id) ids.add(issue.assigned_to.id)
+
+	for (const entry of issue.journals ?? []) {
+		if (entry.user?.id) ids.add(entry.user.id)
+
+		for (const change of entry.details ?? []) {
+			if (change.property !== 'attr' || change.name !== 'assigned_to_id') continue
+
+			for (const value of [change.old_value, change.new_value]) {
+				if (isPositiveId(Number(value))) ids.add(Number(value))
+			}
+		}
+	}
+
+	return [...ids]
 }

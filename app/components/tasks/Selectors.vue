@@ -1,13 +1,13 @@
 <template>
 	<div class="selectors flex items-center gap-3 sm:grid sm:grid-cols-[2fr_3fr] sm:gap-2">
-		<UiSelect class="status" v-model="status" label="Статус" :items="statuses" :class="statuses.find(item => item.id === status)?.color">
+		<UiSelect class="status" v-model="status" label="Статус" :items="statuses" :class="status && taskStatusColor(status)">
 			<template #selected="{ item }">
 				<span class="size-1.5 shrink-0 rounded-full bg-current sm:hidden" />
 				{{ item.label }}
 			</template>
 
 			<template #item="{ item }">
-				<span class="size-2 rounded-full bg-current" :class="item.color" />
+				<span class="size-2 rounded-full bg-current" :class="taskStatusColor(item.label)" />
 				{{ item.label }}
 			</template>
 		</UiSelect>
@@ -35,12 +35,7 @@ import { task1842 as task } from '~/data/tasks'
 const status = ref<string | null>(task.status)
 const assignee = ref<string | null>('Мария Соколова')
 
-const statuses = [
-	{ id: 'Новая', label: 'Новая', color: 'text-secondary' },
-	{ id: 'В работе', label: 'В работе', color: 'text-success' },
-	{ id: 'На проверке', label: 'На проверке', color: 'text-accent' },
-	{ id: 'Решена', label: 'Решена', color: 'text-success' }
-]
+const statuses = ['Новая', 'В работе', 'На проверке', 'Решена'].map(label => ({ id: label, label }))
 
 const people = (names: string[]) => names.map(label => ({ id: label, label }))
 
@@ -79,16 +74,8 @@ const assignees = [
 	}
 }
 
-.status :deep(.ui-select__box) {
-	background: color-mix(in srgb, currentColor 14%, var(--color-panel));
-
-	& > button {
-		font-size: 13px;
-	}
-}
-
-.assignee :deep(.ui-select__box) {
-	background: var(--color-control);
+.status :deep(.ui-select__box > button) {
+	font-size: 13px;
 }
 
 .status :deep(.ui-select__panel) {

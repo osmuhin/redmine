@@ -36,7 +36,7 @@
 
 		<input v-if="name" type="hidden" :name :value="model" :disabled />
 
-		<UiPopover class="ui-select__panel" :id="panelId" ref="popover" @toggle="onToggle">
+		<UiPopover class="ui-select__panel" :id="panelId" ref="popover" @update:open="onOpenChange" @toggle="onToggle">
 			<UiInput
 				class="ui-select__search"
 				v-if="searchable"
@@ -53,7 +53,7 @@
 				@keydown="onKeydown"
 			/>
 
-			<div :id="listId" role="listbox" :aria-label="label">
+			<div :id="listId" role="listbox" :aria-label="label" :aria-busy="loading">
 				<div
 					class="ui-select__group"
 					v-for="(group, index) in groups"
@@ -82,7 +82,12 @@
 				</div>
 			</div>
 
-			<p class="p-3 text-muted" v-if="!groups.length" role="status">Ничего не найдено</p>
+			<p class="flex items-center justify-center gap-2 p-3 text-sm text-secondary" v-if="open && loading" role="status">
+				<UiSpinner class="size-4" aria-hidden="true" />
+				Идёт загрузка…
+			</p>
+
+			<p class="p-3 text-muted" v-else-if="open && !groups.length && emptyLabel" role="status">{{ emptyLabel }}</p>
 		</UiPopover>
 
 		<UiValidationError :id="errorId" :error />
@@ -105,12 +110,15 @@ const props = defineProps({
 	items: { type: Array as PropType<SelectItems<Item>>, required: true },
 	grouped: { type: Boolean, default: undefined },
 	disabled: Boolean,
+	loading: Boolean,
 	searchable: Boolean,
 	clearable: Boolean,
 	placeholder: { type: String, default: 'Не выбрано' },
+	emptyLabel: { type: String, default: 'Ничего не найдено' },
 	searchLabel: { type: String, default: 'Поиск' }
 })
 
+const emit = defineEmits<{ 'update:open': [shown: boolean] }>()
 const model = defineModel<Item['id'] | null>({ required: true })
 
 const { fieldAttrs, errorId } = useFieldAttrs(props)
@@ -126,12 +134,19 @@ const panel = computed(() => popover.value?.element ?? null)
 
 const search = useTemplateRef('search')
 
-const { open, query, selected, groups, active, activeId, itemId, highlight, choose, onToggle, onKeydown } = useSelectMenu(props, model, {
+const { open, query, selected, groups, active, activeId, itemId, highlight, choose, resetSearch, onToggle, onKeydown } = useSelectMenu(props, model, {
 	trigger,
 	panel,
 	search,
 	listId
 })
+
+// Сбрасываем запрос до открытия. К моменту события toggle пользователь уже мог начать ввод.
+function onOpenChange(shown: boolean) {
+	if (shown) resetSearch()
+
+	emit('update:open', shown)
+}
 
 </script>
 

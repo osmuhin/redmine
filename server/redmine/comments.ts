@@ -1,11 +1,10 @@
 import { isDeepStrictEqual } from 'node:util'
-import { parse } from 'node-html-parser'
 import { parsePositiveId } from '#shared/utils/id'
 import { discardBody, localUrl, readText, RedmineError } from './http.ts'
 import { editFields, isEnabled, journalActions, normalize } from './journal-form.ts'
 import { validId, type Transport } from './transport.ts'
 import type { Detail, Journal } from './types.ts'
-import { getWebUserId } from './user.ts'
+import { issueForm } from './issue-form.ts'
 
 type Comment = Journal & { notes: string }
 type Original = Pick<Comment, 'id' | 'notes' | 'private_notes'>
@@ -60,22 +59,9 @@ export function commentClient(http: Transport, userId: number, getIssue: (id: nu
 	 * @throws RedmineError при отсутствии профиля или несовпадении пользователя с владельцем сессии.
 	 */
 	async function issuePage(id: number) {
-		const path = 'issues/' + validId(id)
-		const response = await http.request(path, { web: {} })
-		const html = parse(await readText(response))
-		const webId = getWebUserId(html, http.base)
-
-		if (webId === null) {
-			throw new RedmineError(401, 'web_session_expired')
-		}
-
-		if (webId !== userId) {
-			throw new RedmineError(403, 'wrong_account')
-		}
-
-		const form = html.querySelector('form#issue-form')
+		const { html, form } = await issueForm(http, userId, id)
 		const privateField = form?.querySelector('input[type=checkbox][name="issue[private_notes]"]')
-		const canAdd = form?.getAttribute('action') === localUrl(http.base, path).pathname && isEnabled(form.querySelector('textarea[name="issue[notes]"]'))
+		const canAdd = isEnabled(form?.querySelector('textarea[name="issue[notes]"]'))
 
 		return { html, canAdd, canAddPrivate: canAdd && isEnabled(privateField) }
 	}
