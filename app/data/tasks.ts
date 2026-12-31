@@ -31,7 +31,7 @@ export const task1842 = {
 	type: 'Ошибка',
 	status: 'В работе',
 	author: 'Александр Иванов',
-	updated: '23 дек., 10:24',
+	updated: '2026-12-23T10:24',
 	due: '25 дек. 2026'
 } satisfies TaskPreview
 
@@ -42,7 +42,7 @@ const backupTask = {
 	type: 'Задача',
 	status: 'На проверке',
 	author: 'Иван Петров',
-	updated: '18 дек., 11:30',
+	updated: '2026-12-18T11:30',
 	due: '25 дек. 2026'
 } satisfies TaskPreview
 
@@ -53,7 +53,7 @@ const docsTask = {
 	type: 'Задача',
 	status: 'Новая',
 	author: 'Иван Петров',
-	updated: '20 дек., 11:10',
+	updated: '2026-12-20T11:10',
 	due: '30 дек. 2026'
 } satisfies TaskPreview
 
@@ -66,7 +66,7 @@ export const primaryTasks: TaskPreview[] = [
 		type: 'Улучшение',
 		status: 'Новая',
 		author: 'Мария Соколова',
-		updated: '23 дек., 09:15',
+		updated: '2026-12-23T09:15',
 		due: '28 дек. 2026'
 	},
 	{
@@ -76,7 +76,7 @@ export const primaryTasks: TaskPreview[] = [
 		type: 'Задача',
 		status: 'На проверке',
 		author: 'Иван Петров',
-		updated: '22 дек., 17:40',
+		updated: '2026-12-22T17:40',
 		due: '24 дек. 2026'
 	},
 	{
@@ -86,7 +86,7 @@ export const primaryTasks: TaskPreview[] = [
 		type: 'Ошибка',
 		status: 'В работе',
 		author: 'Мария Соколова',
-		updated: '22 дек., 14:12',
+		updated: '2026-12-22T14:12',
 		due: '22 дек. 2026',
 		overdue: true
 	},
@@ -97,7 +97,7 @@ export const primaryTasks: TaskPreview[] = [
 		type: 'Задача',
 		status: 'Новая',
 		author: 'Александр Иванов',
-		updated: '19 дек., 16:08',
+		updated: '2026-12-19T16:08',
 		due: '29 дек. 2026'
 	},
 	backupTask,
@@ -108,7 +108,7 @@ export const primaryTasks: TaskPreview[] = [
 		type: 'Ошибка',
 		status: 'В работе',
 		author: 'Мария Соколова',
-		updated: '17 дек., 15:20',
+		updated: '2026-12-17T15:20',
 		due: '21 дек. 2026',
 		overdue: true
 	}
@@ -123,7 +123,7 @@ export const secondaryTasks: TaskPreview[] = [
 		type: 'Улучшение',
 		status: 'Отложена',
 		author: 'Александр Иванов',
-		updated: '19 дек., 14:35'
+		updated: '2026-12-19T14:35'
 	},
 	{
 		id: 1759,
@@ -132,7 +132,7 @@ export const secondaryTasks: TaskPreview[] = [
 		type: 'Задача',
 		status: 'Новая',
 		author: 'Мария Соколова',
-		updated: '18 дек., 10:20',
+		updated: '2026-12-18T10:20',
 		due: '29 дек. 2026'
 	},
 	{
@@ -142,7 +142,7 @@ export const secondaryTasks: TaskPreview[] = [
 		type: 'Задача',
 		status: 'Отложена',
 		author: 'Иван Петров',
-		updated: '17 дек., 15:10'
+		updated: '2026-12-17T15:10'
 	},
 	{
 		id: 1728,
@@ -151,7 +151,7 @@ export const secondaryTasks: TaskPreview[] = [
 		type: 'Задача',
 		status: 'Новая',
 		author: 'Мария Соколова',
-		updated: '16 дек., 09:00',
+		updated: '2026-12-16T09:00',
 		due: '30 дек. 2026'
 	}
 ]

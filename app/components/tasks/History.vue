@@ -23,7 +23,7 @@
 					<strong class="font-semibold">{{ entry.author }}</strong>
 					<UiBadge class="text-xs text-warning sm:ml-2" v-if="entry.private">Приватный комментарий</UiBadge>
 					<span class="text-secondary sm:hidden" aria-hidden="true">·</span>
-					<span class="text-[13px] leading-5 text-secondary sm:block">{{ entry.date }}</span>
+					<span class="text-[13px] leading-5 text-secondary sm:block"><RelativeTime :value="entry.date" /></span>
 				</div>
 
 				<div class="text-body sm:col-span-full">
@@ -50,7 +50,6 @@
 <script setup lang="ts">
 
 import type { IssueDetails } from '#shared/types/issue'
-import { taskDate } from '~/utils/taskPreview'
 
 const props = defineProps<{ issue?: IssueDetails }>()
 
@@ -59,16 +58,16 @@ const hideChanges = ref(false)
 const demoHistory = [
 	{
 		author: 'Мария Соколова',
-		date: '23 дек. 2026, 10:24',
+		date: '2026-12-23T10:24',
 		message: 'Проверила воспроизведение: токен сбрасывается после обновления сессии. Добавила лог ответа API.',
 		change: { from: 'Новая', to: 'В работе' }
 	},
-	{ author: 'Александр Иванов', date: '22 дек. 2026, 18:12', message: 'Добавил описание сценария и приложил файлы для диагностики.' },
-	{ author: 'Иван Петров', date: '22 дек. 2026, 17:48', message: 'Проверил шлюз API. После обновления сессии запрос уходит со старым токеном. Изучаю обновление токена в middleware.' },
-	{ author: 'Мария Соколова', date: '22 дек. 2026, 15:10', message: 'Сценарий повторяется в production и staging. Шаги воспроизведения добавила в описание.' },
-	{ author: 'Иван Петров', date: '21 дек. 2026, 16:20', message: 'Нужен лог ответа 401 и время истечения токена. Без них не локализовать сбой.' },
-	{ author: 'Александр Иванов', date: '21 дек. 2026, 11:05', message: 'В интеграции с порталом появились отказы авторизации после 15–20 минут работы.' },
-	{ author: 'Александр Иванов', date: '21 дек. 2026, 09:16', message: 'Создал задачу' }
+	{ author: 'Александр Иванов', date: '2026-12-22T18:12', message: 'Добавил описание сценария и приложил файлы для диагностики.' },
+	{ author: 'Иван Петров', date: '2026-12-22T17:48', message: 'Проверил шлюз API. После обновления сессии запрос уходит со старым токеном. Изучаю обновление токена в middleware.' },
+	{ author: 'Мария Соколова', date: '2026-12-22T15:10', message: 'Сценарий повторяется в production и staging. Шаги воспроизведения добавила в описание.' },
+	{ author: 'Иван Петров', date: '2026-12-21T16:20', message: 'Нужен лог ответа 401 и время истечения токена. Без них не локализовать сбой.' },
+	{ author: 'Александр Иванов', date: '2026-12-21T11:05', message: 'В интеграции с порталом появились отказы авторизации после 15–20 минут работы.' },
+	{ author: 'Александр Иванов', date: '2026-12-21T09:16', message: 'Создал задачу' }
 ]
 
 const history = computed(() => {
@@ -82,11 +81,11 @@ const history = computed(() => {
 
 	const entries = issue.journals
 		.filter(item => item.notes.trim() || (!hideChanges.value && item.changes.length))
-		.map(item => ({ ...item, date: taskDate(item.date), message: item.notes }))
+		.map(item => ({ ...item, message: item.notes }))
 
 	if (!hideChanges.value) {
 		entries.push({
-			id: 0, author: issue.author, date: taskDate(issue.createdOn), private: false, notes: '', message: 'Задача создана', changes: []
+			id: 0, author: issue.author, date: issue.createdOn, private: false, notes: '', message: 'Задача создана', changes: []
 		})
 	}
 

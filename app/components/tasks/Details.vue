@@ -31,7 +31,7 @@
 
 						<div class="min-w-0 text-[15px] leading-5 font-semibold wrap-anywhere">
 							{{ file.name }}
-							<div class="mt-1 text-[13px] leading-[18px] font-normal text-secondary">{{ file.size }} · {{ file.date }}</div>
+							<div class="mt-1 text-[13px] leading-[18px] font-normal text-secondary">{{ file.size }} · <RelativeTime v-if="issue" :value="file.date" /><template v-else>23 декабря 2026 г.</template></div>
 						</div>
 
 						<UiButton class="ml-auto shrink-0 text-base" variant="text" icon="arrow-down-tray" :href="file.href" :download="file.name" :aria-label="'Скачать ' + file.name" />
@@ -53,7 +53,6 @@
 <script setup lang="ts">
 
 import type { IssueDetails } from '#shared/types/issue'
-import { taskDate } from '~/utils/taskPreview'
 import { relatedTasks, subtasks } from '~/data/tasks'
 
 const props = defineProps<{ issue?: IssueDetails }>()
@@ -85,11 +84,11 @@ const files = computed(() => props.issue ? props.issue.attachments.map(file => (
 	icon: /\.(png|jpe?g|gif|webp)$/i.test(file.name) ? 'heroicons:photo' : 'heroicons:document-text',
 	color: 'text-link',
 	size: file.size == null ? '—' : fileSize(file.size),
-	date: taskDate(file.date)
+	date: file.date
 })) : [
 	{ name: 'auth-error.log', size: '24 КБ', icon: 'heroicons:document-text', color: 'text-link' },
 	{ name: 'api-response.png', size: '146 КБ', icon: 'heroicons:photo', color: 'text-info' }
-].map(file => ({ ...file, href: undefined, date: '23 дек. 2026' })))
+].map(file => ({ ...file, href: undefined, date: null })))
 
 </script>
 

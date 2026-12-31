@@ -42,7 +42,7 @@
 						{{ task.author }}
 					</td>
 
-					<td class="text-secondary lg:hidden">{{ task.updated }}</td>
+					<td class="text-secondary lg:hidden"><RelativeTime :value="task.updated" /></td>
 
 					<td class="meta font-medium lg:pl-3">
 						<span class="meta-label hidden lg:block" aria-hidden="true">Срок завершения</span>

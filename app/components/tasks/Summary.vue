@@ -14,7 +14,7 @@
 
 			<TasksSelectors class="lg:order-last lg:w-full" v-else />
 
-			<span class="text-secondary lg:ml-auto sm:text-xs"><span class="xs:sr-only">Обновлена</span> {{ issue ? taskDate(issue.updatedOn) : '23 дек. в 10:24' }}</span>
+			<span class="text-secondary lg:ml-auto sm:text-xs"><span class="xs:sr-only">Обновлена</span> <RelativeTime :value="issue ? issue.updatedOn : '2026-12-23T10:24'" /></span>
 			<TasksActions class="lg:hidden" v-if="!issue" />
 
 			<h1 class="w-full text-[32px] leading-[38px] font-bold text-pretty sm:text-2xl sm:leading-7" id="task-title">{{ task.title }}</h1>

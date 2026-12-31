@@ -1,7 +1,6 @@
 import type { IssuePreview } from '../../shared/types/issue'
 import type { TaskPreview } from '../data/tasks'
 
-const updatedFormat = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 const dueFormat = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
 
 /** Собирает дату `YYYY-MM-DD` из локальных года, месяца и дня без перевода в UTC. */
@@ -19,14 +18,13 @@ export function localDay(date: Date) {
  */
 export function taskPreview(issue: IssuePreview, today: string): TaskPreview {
 	const { updatedOn, dueDate, ...task } = issue
-	const updated = updatedOn ? Date.parse(updatedOn) : NaN
 	const due = dueDate ? Date.parse(dueDate) : NaN
 
 	// Срок в Redmine — календарная дата. Только время обновления переводим в часовой пояс браузера.
 	return {
 		...task,
 		to: '/tasks/' + task.id,
-		updated: Number.isFinite(updated) ? updatedFormat.format(updated) : '—',
+		updated: updatedOn ?? '—',
 		due: Number.isFinite(due) ? dueFormat.format(due).replace(/\sг\.$/, '') : undefined,
 		overdue: !!dueDate && Number.isFinite(due) && dueDate < today
 	}
