@@ -1,6 +1,6 @@
 import type { H3Event } from 'h3'
-import { parsePositiveId } from '#shared/utils/id'
-import { sessionCookie } from '#server/auth/http'
+import { isPositiveId, parsePositiveId } from '#shared/utils/id'
+import { readAuthBody, requireAuthPost, sessionCookie } from '#server/auth/http'
 import { readRedmineAccess } from '#server/auth/sessions'
 import { createRedmineClient, type RedmineClient } from './client'
 import { RedmineError } from './http'
@@ -50,4 +50,25 @@ export function positiveId(value: string | undefined) {
 	}
 
 	return id
+}
+
+/** До обращения к Redmine проверяет источник запроса, ID и владельца открытой вкладки. */
+export async function readIssueChange(event: H3Event, userId: number, field: 'statusId' | 'assigneeId') {
+	requireAuthPost(event)
+
+	const id = positiveId(getRouterParam(event, 'id'))
+	const body = await readAuthBody<Record<string, unknown>>(event)
+	const targetId = body?.[field]
+	const fromId = body?.fromId
+	const unassigned = field === 'assigneeId' && fromId === null
+
+	if (!isPositiveId(body?.userId) || !isPositiveId(targetId) || (!unassigned && !isPositiveId(fromId))) {
+		throw createError({ statusCode: 400 })
+	}
+
+	if (body.userId !== userId) {
+		throw createError({ statusCode: 409 })
+	}
+
+	return { id, fromId, targetId }
 }

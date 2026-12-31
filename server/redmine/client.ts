@@ -1,41 +1,27 @@
-import { isPositiveId } from '#shared/utils/id'
 import { commentClient } from './comments.ts'
-import { discardBody, isHtml, RedmineError } from './http.ts'
+import { discardBody, isHtml, isRecord, RedmineError } from './http.ts'
 import * as responses from './responses.ts'
 import { transport, validId, type Access } from './transport.ts'
-import type { Created, Detail, IssueFields, IssueFilters, Membership, Named, NewTimeEntry, Project, RelationType, TimeEntry, TimeFields, TimeFilters, Upload } from './types.ts'
+import type { IssueFields, IssueFilters, NewTimeEntry, RelationType, TimeFields, TimeFilters, Upload } from './types.ts'
 import { currentUserPath, parseCurrentUser } from './user.ts'
-
-/**
- * Проверяет, что Redmine вернул объект с положительным целочисленным ID.
- * При чтении по номеру дополнительно сверяет ID ответа с запрошенным.
- *
- * @throws RedmineError с кодом `invalid_response`, если объект отсутствует или ID не совпадает.
- */
-function resource<T extends { id: number }>(item: T | undefined, id?: number) {
-	if (!item || !isPositiveId(item.id) || (id !== undefined && item.id !== id)) {
-		throw new RedmineError(502, 'invalid_response')
-	}
-
-	return item
-}
 
 /**
  * Заменяет пустые поля при чтении карточки и её вложений.
  * Для записи комментариев нужна полная история без пропущенных записей и изменений.
  */
-function prepareForDisplay(issue: Detail) {
+function prepareForDisplay(issue: Record<string, unknown>) {
 	responses.normalizeIssueSubject(issue)
 
-	if (issue.journals == null) {
-		issue.journals = []
-	}
+	issue.journals ??= []
 
 	if (Array.isArray(issue.journals)) {
-		issue.journals = issue.journals.filter(item => item != null && item.id !== null)
+		const journals = issue.journals.filter(item => item != null && item.id !== null)
 
-		for (const item of issue.journals) {
-			resource(item)
+		for (const item of journals) {
+			if (!isRecord(item)) {
+				throw new RedmineError(502, 'invalid_response')
+			}
+
 			item.private_notes ??= false
 			item.details ??= []
 
@@ -43,6 +29,8 @@ function prepareForDisplay(issue: Detail) {
 				item.details = item.details.filter(change => change != null && change.name !== null)
 			}
 		}
+
+		issue.journals = journals
 	}
 }
 
@@ -112,22 +100,22 @@ export function createRedmineClient(access: Access) {
 	 *
 	 * @param key - Ключ обёртки в теле запроса и ответа, например `issue` или `time_entry`.
 	 */
-	async function create<K extends keyof typeof responses.created>(path: string, key: K, body: object) {
-		const data = await http.json<Record<string, Created<K>>>(path, { method: 'POST', contentType: 'application/json', body: JSON.stringify({ [key]: body }) })
+	async function create<K extends keyof typeof responses.created>(path: string, key: K, body: object): Promise<responses.Created<K>> {
+		const data = await http.json(path, { method: 'POST', contentType: 'application/json', body: JSON.stringify({ [key]: body }) })
 
-		return responses.checked(resource(data?.[key]), responses.created[key])
+		return responses.checked(data[key], responses.created[key])
 	}
 
 	/** Загружает справочник по пути `path` и проверяет, что под ключом `key` пришёл массив. */
 	async function dictionary(key: string, path = key, signal?: AbortSignal) {
-		const data = await http.json<Record<string, Named[]>>(path + '.json', { signal })
+		const data = await http.json(path + '.json', { signal })
 
-		return responses.checked(data?.[key], responses.dictionary)
+		return responses.checked(data[key], responses.dictionary)
 	}
 
 	const issues = {
 		/** Собирает все страницы задач по фильтрам Redmine и объединяет дубли по ID. */
-		list: (filters: IssueFilters = {}, signal?: AbortSignal) => http.list<Detail>('issues', filters, 'issues.json', signal),
+		list: (filters: IssueFilters = {}, signal?: AbortSignal) => http.list('issues', filters, 'issues.json', signal),
 		/**
 		 * Загружает задачу по ID, проверяет заголовок и структуру полученной истории.
 		 *
@@ -136,14 +124,13 @@ export function createRedmineClient(access: Access) {
 		 * @param signal - Сигнал отмены чтения задачи.
 		 */
 		async get(id: number, include = 'journals,attachments,relations,children,watchers', mode: 'strict' | 'display' = 'strict', signal?: AbortSignal) {
-			const data = await http.json<{ issue: Detail }>('issues/' + validId(id) + '.json', { query: { include }, signal })
-			const issue = resource(data?.issue, id)
+			const { issue } = await http.json('issues/' + validId(id) + '.json', { query: { include }, signal })
 
-			if (mode === 'display') {
+			if (mode === 'display' && isRecord(issue)) {
 				prepareForDisplay(issue)
 			}
 
-			return responses.checked(issue, responses.issue)
+			return responses.checked(issue, responses.issue, id)
 		},
 		/** Создаёт задачу в указанном проекте и возвращает запись с присвоенным Redmine номером. */
 		create: (fields: IssueFields & { project_id: number; subject: string }) => create('issues.json', 'issue', fields),
@@ -163,15 +150,15 @@ export function createRedmineClient(access: Access) {
 		async upload(name: string, bytes: Uint8Array<ArrayBuffer>, contentType = 'application/octet-stream'): Promise<Upload> {
 			filename(name)
 
-			const data = await http.json<{ upload: { token: string } }>('uploads.json', {
+			const { upload } = await http.json('uploads.json', {
 				method: 'POST', query: { filename: name }, body: bytes, contentType: 'application/octet-stream', timeout: 120000
 			})
 
-			if (typeof data?.upload?.token !== 'string' || !data.upload.token.trim()) {
+			if (!isRecord(upload) || typeof upload.token !== 'string' || !upload.token.trim()) {
 				throw new RedmineError(502, 'invalid_response')
 			}
 
-			return { token: data.upload.token, filename: name, content_type: contentType }
+			return { token: upload.token, filename: name, content_type: contentType }
 		},
 		/** Прикрепляет ранее загруженные файлы к задаче, передавая их токены в поле `uploads`. */
 		attach: (id: number, uploads: Upload[]) => issues.update(id, { uploads }),
@@ -223,12 +210,12 @@ export function createRedmineClient(access: Access) {
 
 	const timeEntries = {
 		/** Загружает все страницы трудозатрат, подставляя ID владельца сессии в фильтр `user_id`. */
-		list: (filters: TimeFilters = {}) => http.list<TimeEntry>('time_entries', { ...filters, user_id: access.userId }),
+		list: (filters: TimeFilters = {}) => http.list('time_entries', { ...filters, user_id: access.userId }),
 		/** Читает запись трудозатрат по её собственному ID и сверяет номер в ответе. */
 		async get(id: number) {
-			const data = await http.json<{ time_entry: TimeEntry }>('time_entries/' + validId(id) + '.json')
+			const data = await http.json('time_entries/' + validId(id) + '.json')
 
-			return responses.checked(resource(data?.time_entry, id), responses.timeEntry)
+			return responses.checked(data.time_entry, responses.timeEntry, id)
 		},
 		/**
 		 * Записывает время по задаче или проекту и возвращает созданную запись.
@@ -243,15 +230,15 @@ export function createRedmineClient(access: Access) {
 
 	const projects = {
 		/** Собирает доступные пользователю проекты со всех страниц `projects.json`. */
-		list: () => http.list<Project>('projects', {}),
+		list: () => http.list('projects', {}),
 		/** Запрашивает проект по числовому ID и позволяет ограничить время ожидания через `signal`. */
 		async get(id: number, signal?: AbortSignal) {
-			const data = await http.json<{ project: Project }>('projects/' + validId(id) + '.json', { signal })
+			const data = await http.json('projects/' + validId(id) + '.json', { signal })
 
-			return responses.checked(resource(data?.project, id), responses.project)
+			return responses.checked(data.project, responses.project, id)
 		},
 		/** Загружает участников проекта со всех страниц, включая доступные сведения о группах и ролях. */
-		members: (id: number) => http.list<Membership>('memberships', {}, 'projects/' + validId(id) + '/memberships.json'),
+		members: (id: number) => http.list('memberships', {}, 'projects/' + validId(id) + '/memberships.json'),
 		/** Читает версии конкретного проекта из раздела `versions` его REST-ответа. */
 		versions: (id: number) => dictionary('versions', 'projects/' + validId(id) + '/versions'),
 		/** Получает категории задач проекта по его ID из справочника `issue_categories`. */

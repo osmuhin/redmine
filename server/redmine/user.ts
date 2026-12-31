@@ -1,18 +1,8 @@
 import type { HTMLElement } from 'node-html-parser'
 import { isPositiveId, parsePositiveId } from '#shared/utils/id'
-import { localUrl, RedmineError, secretHeader } from './http.ts'
+import { isRecord, localUrl, RedmineError, secretHeader } from './http.ts'
 
 export const currentUserPath = 'users/current.json'
-
-type CurrentUserResponse = {
-	user?: {
-		id: number
-		login?: string
-		firstname?: string
-		lastname?: string
-		api_key?: string
-	}
-}
 
 /** Возвращает null при отсутствии ссылки. Некорректная ссылка не подтверждает личность пользователя. */
 export function getWebUserId(html: HTMLElement, base: URL) {
@@ -33,10 +23,10 @@ export function getWebUserId(html: HTMLElement, base: URL) {
 }
 
 /** Проверяет REST-профиль и отделяет персональный ключ от данных, доступных через currentUser(). */
-export function parseCurrentUser(data: CurrentUserResponse) {
-	const user = data?.user
+export function parseCurrentUser(data: Record<string, unknown>) {
+	const user = data.user
 
-	if (!user || !isPositiveId(user.id)) {
+	if (!isRecord(user) || !isPositiveId(user.id)) {
 		throw new RedmineError(502, 'invalid_response')
 	}
 

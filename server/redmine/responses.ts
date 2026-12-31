@@ -1,9 +1,10 @@
-import { array, boolean, mixed, number, object, string, type Schema } from 'yup'
+import { array, boolean, mixed, number, object, string, type InferType, type Schema } from 'yup'
 import { isPositiveId } from '#shared/utils/id'
-import { RedmineError } from './http.ts'
+import { isRecord, RedmineError } from './http.ts'
 
 // Вложенные ссылки Redmine иногда содержат только имя или только номер.
 const id = mixed(isPositiveId)
+const identified = { id: id.defined() }
 const text = string().nullable()
 const named = object({ id: id.nullable(), name: text }).nullable().optional()
 const textOrNumber = mixed((value): value is string | number => typeof value === 'string' || Number.isFinite(value))
@@ -27,7 +28,7 @@ export const change = object({
 })
 
 export const journal = object({
-	id: id.defined(), user: named, created_on: text, notes: text,
+	...identified, user: named, created_on: text, notes: text,
 	private_notes: boolean(), details: array(change)
 })
 
@@ -46,7 +47,7 @@ const customField = object({
 })
 
 export const issue = object({
-	...linked,
+	...identified, ...linked,
 	subject: string().defined(),
 	project: named, tracker: named, priority: named, category: named, fixed_version: named, parent: named,
 	description: text, created_on: text, updated_on: text, start_date: text,
@@ -59,32 +60,41 @@ export const issue = object({
 	journals: array(journal).test(items => !items || new Set(items.map(item => item?.id)).size === items.length)
 })
 
-export const project = object({ name: text, description: text, identifier: text })
-export const dictionary = array(object({ id: id.defined(), name: text })).defined()
-export const membership = object({ user: named, group: named, roles: dictionary })
+export const project = object({ ...identified, name: text, description: text, identifier: text })
+const dictionaryItem = object({ ...identified, name: text }).defined()
+export const dictionary = array(dictionaryItem).defined()
+const membership = object({ ...identified, user: named, group: named, roles: dictionary })
 
 export const timeEntry = object({
-	user: object({ id: id.defined(), name: text }).defined(), spent_on: string().defined(), hours: textOrNumber.defined(),
+	...identified,
+	user: dictionaryItem, spent_on: string().defined(), hours: textOrNumber.defined(),
 	activity: named, comments: text, issue: named, project: named
 })
 
 const collectionItems = { issues: issue, projects: project, memberships: membership, time_entries: timeEntry }
 
 export type Collection = keyof typeof collectionItems
+export type CollectionItem<K extends Collection> = InferType<typeof collectionItems[K]>
 
 // После POST Redmine может вернуть только ID. Остальные поля проверяем, если они пришли.
-export const created = { issue: issue.partial(), time_entry: timeEntry.partial(), relation }
+export const created = {
+	issue: issue.partial().shape(identified),
+	time_entry: timeEntry.partial().shape(identified),
+	relation: relation.shape(identified)
+}
+
+export type Created<K extends keyof typeof created> = InferType<typeof created[K]>
 
 /** Для чтения заменяем только явный null. Отсутствующую тему и неверный тип отклонит схема. */
-export function normalizeIssueSubject(issue: { id: number; subject?: string | null }) {
-	if (issue.subject === null) {
+export function normalizeIssueSubject(issue: Record<string, unknown>) {
+	if (issue.subject === null && isPositiveId(issue.id)) {
 		issue.subject = 'Задача #' + issue.id
 	}
 }
 
 /** Проверяет запись списка до добавления в общий индекс по ID. */
-export function checkedItem<T extends { id: number }>(collection: Collection, item: T) {
-	if (!isPositiveId(item?.id)) {
+export function checkedItem<K extends Collection>(collection: K, item: unknown): CollectionItem<K> {
+	if (!isRecord(item) || !isPositiveId(item.id)) {
 		throw new RedmineError(502, 'invalid_page')
 	}
 
@@ -95,9 +105,13 @@ export function checkedItem<T extends { id: number }>(collection: Collection, it
 	return checked(item, collectionItems[collection])
 }
 
-/** Отключает преобразование типов и исключает из ошибки значения полей Redmine. */
-export function checked<T>(value: T | undefined, schema: Schema): T {
+/** Схема задаёт тип результата. При чтении по номеру дополнительно сверяем ID. */
+export function checked<S extends Schema>(value: unknown, schema: S, expectedId?: number): InferType<S> {
 	if (value === undefined || !schema.isValidSync(value, { strict: true })) {
+		throw new RedmineError(502, 'invalid_response')
+	}
+
+	if (expectedId !== undefined && (!isRecord(value) || value.id !== expectedId)) {
 		throw new RedmineError(502, 'invalid_response')
 	}
 

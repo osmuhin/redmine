@@ -1,29 +1,26 @@
 import { CookieJar, type SerializedCookieJar } from 'tough-cookie'
 import { isPositiveId } from '#shared/utils/id'
 import { applyCookies, discardBody, isHtml, localUrl, readJson, readText, RedmineError, secretHeader, send } from './http.ts'
-import { checkedItem, type Collection } from './responses.ts'
+import { checkedItem, type Collection, type CollectionItem } from './responses.ts'
 
 interface Cookies {
 	cookies: SerializedCookieJar
-	saveCookies?: (cookies: SerializedCookieJar) => void
+	saveCookies: (cookies: SerializedCookieJar) => void
 }
 
-interface StoredSession {
+export interface Access {
+	base: URL
+	userId: number
+	apiKey?: string
 	binding: string
 	readCookies: () => Cookies | null
 	isActive: () => boolean
 }
 
-export type Access = {
-	base: URL
-	userId: number
-	apiKey?: string
-} & (Cookies | StoredSession)
-
 const pending = new Map<string, Promise<void>>()
 
 /** До получения Set-Cookie следующий запрос этого устройства не должен отправлять старую cookie. */
-function withSessionCookies(session: StoredSession, signal: AbortSignal, run: (cookies: Cookies) => Promise<Response>) {
+function withSessionCookies(session: Access, signal: AbortSignal, run: (cookies: Cookies) => Promise<Response>) {
 	const { binding } = session
 	const previous = pending.get(binding) ?? Promise.resolve()
 	const result = Promise.withResolvers<Response>()
@@ -89,7 +86,6 @@ interface RequestOptions {
  */
 export function transport(access: Access) {
 	const { base, apiKey } = access
-	const localJar = 'cookies' in access ? CookieJar.deserializeSync(access.cookies) : undefined
 
 	/**
 	 * Отправляет один запрос на проверенный адрес без автоматических перенаправлений.
@@ -107,21 +103,22 @@ export function transport(access: Access) {
 			throw new RedmineError(504, 'network')
 		}
 
-		if ((options.web || !apiKey) && 'readCookies' in access) {
-			return withSessionCookies(access, signal, current => dispatch(path, options, signal, CookieJar.deserializeSync(current.cookies), current.saveCookies))
+		if (options.web || !apiKey) {
+			return withSessionCookies(access, signal, current => dispatch(path, options, signal, current))
 		}
 
-		if ('isActive' in access && !access.isActive()) {
+		if (!access.isActive()) {
 			throw new RedmineError(401, 'session_expired')
 		}
 
-		return dispatch(path, options, signal, localJar, 'saveCookies' in access ? access.saveCookies : undefined)
+		return dispatch(path, options, signal)
 	}
 
-	async function dispatch(path: string, options: RequestOptions, signal: AbortSignal, jar?: CookieJar, saveCookies?: Cookies['saveCookies']) {
+	async function dispatch(path: string, options: RequestOptions, signal: AbortSignal, session?: Cookies) {
 		const url = localUrl(base, path)
 		const { web, method, body, query, contentType } = options
 		const headers = new Headers()
+		const jar = session && CookieJar.deserializeSync(session.cookies)
 
 		for (const [name, value] of Object.entries(query ?? {})) {
 			if (value !== undefined) {
@@ -129,7 +126,7 @@ export function transport(access: Access) {
 			}
 		}
 
-		if (!web && apiKey) {
+		if (!session && apiKey) {
 			headers.set('X-Redmine-API-Key', secretHeader(apiKey))
 		} else {
 			const cookie = jar?.getCookieStringSync(url.href)
@@ -168,14 +165,12 @@ export function transport(access: Access) {
 		}
 
 		const response = await send(url, { signal, headers, method, body })
-		const sentCookie = headers.get('cookie')
 
-		// Параллельный запрос из того же клиента мог уже заменить отправленные cookies.
-		if (sentCookie && jar && response.headers.has('set-cookie') && sentCookie === jar.getCookieStringSync(url.href)) {
+		if (session && jar && response.headers.has('set-cookie')) {
 			applyCookies(jar, url, response)
 
 			try {
-				saveCookies?.(jar.serializeSync())
+				session.saveCookies(jar.serializeSync())
 			} catch {
 				// Сохраняем отказ Redmine. После успешной записи клиент комментариев ещё сверит историю.
 				if (response.ok) {
@@ -189,7 +184,7 @@ export function transport(access: Access) {
 		if (!response.ok) {
 			await discardBody(response)
 
-			if (sentCookie) {
+			if (session) {
 				const location = response.status >= 300 && response.status < 400 ? response.headers.get('location') : null
 				const toLogin = location && localUrl(base, location, url).pathname === localUrl(base, 'login').pathname
 
@@ -214,8 +209,8 @@ export function transport(access: Access) {
 	}
 
 	/** Разбирает тело ответа как JSON. Проверка структуры полученного объекта остаётся за вызывающим методом. */
-	async function json<T>(path: string, options: RequestOptions = {}): Promise<T> {
-		return readJson<T>(await request(path, options))
+	async function json(path: string, options: RequestOptions = {}) {
+		return readJson(await request(path, options))
 	}
 
 	/**
@@ -249,17 +244,18 @@ export function transport(access: Access) {
 	 * @param signal - Общий сигнал отмены для всех страниц коллекции.
 	 * @throws RedmineError с кодом `invalid_page` при неверном смещении, некорректных данных или отсутствии прогресса.
 	 */
-	async function list<T extends { id: number }>(collection: Collection, filters: Params, path = collection + '.json', signal = AbortSignal.timeout(15000)) {
-		const rows = new Map<number, T>()
+	async function list<K extends Collection>(collection: K, filters: Params, path = collection + '.json', signal = AbortSignal.timeout(15000)) {
+		const rows = new Map<number, CollectionItem<K>>()
 		let offset = 0
 		let expectedTotal: number | undefined
 
 		do {
 			const query = { ...filters, limit: 100, offset }
-			const page = await json<Record<Collection, T[]> & { offset: number; total_count: number }>(path, { query, signal })
-			const items: T[] = page?.[collection]
+			const page = await json(path, { query, signal })
+			const items = page[collection]
+			const total = page.total_count
 
-			if (!Array.isArray(items) || page.offset !== offset || !Number.isSafeInteger(page.total_count) || page.total_count < 0) {
+			if (!Array.isArray(items) || page.offset !== offset || typeof total !== 'number' || !Number.isSafeInteger(total) || total < 0) {
 				throw new RedmineError(502, 'invalid_page')
 			}
 
@@ -272,7 +268,7 @@ export function transport(access: Access) {
 			}
 
 			// Даже последняя непустая страница должна добавлять хотя бы один новый ID.
-			if (previousSize === rows.size && (items.length > 0 || offset < page.total_count)) {
+			if (previousSize === rows.size && (items.length > 0 || offset < total)) {
 				throw new RedmineError(502, 'invalid_page')
 			}
 
@@ -281,14 +277,14 @@ export function transport(access: Access) {
 
 			// Итог времени требует ровно столько уникальных записей, сколько объявлено на первой странице.
 			if (collection === 'time_entries') {
-				expectedTotal ??= page.total_count
+				expectedTotal ??= total
 
-				if (page.total_count !== expectedTotal || rows.size !== offset || offset > expectedTotal) {
+				if (total !== expectedTotal || rows.size !== offset || offset > expectedTotal) {
 					throw new RedmineError(502, 'invalid_page')
 				}
 			}
 
-			if (offset >= page.total_count) {
+			if (offset >= total) {
 				return Array.from(rows.values())
 			}
 		} while (true)

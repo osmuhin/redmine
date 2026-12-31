@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { CookieJar } from 'tough-cookie'
 import { createRedmineClient } from '../server/redmine/client.ts'
 import { issueDetails } from '../server/redmine/detail.ts'
+import { testAccess } from './redmine-access.mjs'
 
 function client(t, fields) {
 	t.mock.method(globalThis, 'fetch', async url => {
@@ -13,7 +13,7 @@ function client(t, fields) {
 		return Response.json({ issue: { id: 7, subject: 'Test', ...fields } })
 	})
 
-	return createRedmineClient({ base: new URL('https://example.test/'), cookies: new CookieJar().serializeSync(), userId: 42, apiKey: 'test' })
+	return createRedmineClient(testAccess(new URL('https://example.test/')))
 }
 
 test('empty Redmine collections produce an empty card history without authorizing comment writes', async t => {

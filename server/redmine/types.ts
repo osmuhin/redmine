@@ -1,17 +1,7 @@
 import type { InferType } from 'yup'
 import type * as responses from './responses.ts'
 
-// ID проверяется отдельно при чтении ресурса и каждой строки списка.
-type Identified = { id: number }
-
-export type Detail = Identified & InferType<typeof responses.issue>
-export type Project = Identified & InferType<typeof responses.project>
-export type Membership = Identified & InferType<typeof responses.membership>
-export type TimeEntry = Identified & InferType<typeof responses.timeEntry>
-
-// Для POST достаточно ID. Схемы создания разрешают отсутствие остальных полей.
-export type Created<K extends keyof typeof responses.created> = Identified & InferType<typeof responses.created[K]>
-
+export type Detail = InferType<typeof responses.issue>
 export type Issue = Pick<Detail, 'id' | 'subject' | 'project' | 'tracker' | 'status' | 'priority' | 'author' | 'updated_on' | 'due_date'>
 export type LinkedIssue = InferType<typeof responses.child>
 export type Journal = InferType<typeof responses.journal>

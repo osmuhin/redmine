@@ -4,6 +4,7 @@ import { CookieJar } from 'tough-cookie'
 import { loginRedmine } from '../server/redmine/auth.ts'
 import { createRedmineClient } from '../server/redmine/client.ts'
 import { RedmineError } from '../server/redmine/http.ts'
+import { testAccess } from './redmine-access.mjs'
 
 const base = new URL('https://example.test/rm/')
 
@@ -16,10 +17,6 @@ function interrupted(status, error = new Error('interrupted')) {
 
 /** Создаёт клиент с тестовой сессией и подменяет `fetch`, проверяя адрес каждого запроса и режим перенаправлений. */
 function client(t, handler, access = {}) {
-	const jar = new CookieJar()
-
-	jar.setCookieSync('sid=web; Path=/rm; Secure; HttpOnly', base.href)
-
 	t.mock.method(globalThis, 'fetch', async (url, init) => {
 		const request = new Request(url, init)
 
@@ -29,7 +26,7 @@ function client(t, handler, access = {}) {
 		return handler(request.url.slice(base.href.length), request)
 	})
 
-	return createRedmineClient({ base, cookies: jar.serializeSync(), userId: 42, apiKey: 'key-42', ...access })
+	return createRedmineClient(testAccess(base, access))
 }
 
 test('resource methods use the personal REST key, preserve the base path and support empty 204 responses', async t => {
@@ -314,13 +311,19 @@ test('malformed creation results fail without repeating the write', async t => {
 	const rm = client(t, () => Response.json(body, { status: 201 }))
 	const invalid = { statusCode: 502, code: 'invalid_response' }
 
+	body = { issue: { subject: 'Test' } }
+	await assert.rejects(rm.issues.create({ project_id: 1, subject: 'Test' }), invalid)
+	body = { time_entry: { id: '8' } }
+	await assert.rejects(rm.timeEntries.create({ issue_id: 7, hours: 2 }), invalid)
+	body = { relation: { id: null } }
+	await assert.rejects(rm.relations.add(7, 8, 'relates'), invalid)
 	body = { issue: { id: 7, subject: [] } }
 	await assert.rejects(rm.issues.create({ project_id: 1, subject: 'Test' }), invalid)
 	body = { time_entry: { id: 8, hours: {} } }
 	await assert.rejects(rm.timeEntries.create({ issue_id: 7, hours: 2 }), invalid)
 	body = { relation: { id: 9, issue_to_id: '8' } }
 	await assert.rejects(rm.relations.add(7, 8, 'relates'), invalid)
-	assert.equal(globalThis.fetch.mock.callCount(), 3)
+	assert.equal(globalThis.fetch.mock.callCount(), 6)
 })
 
 test('invalid path segments, foreign redirects and upstream validation errors do not leak data or retry writes', async t => {
@@ -511,10 +514,11 @@ test('a session storage failure after PUT preserves the upstream refusal or veri
 	await assert.rejects(rm.comments.add(7, 'Test'), { statusCode: 403 })
 	status = 204
 	assert.equal((await rm.comments.add(7, 'Test')).id, 8)
-	assert.deepEqual(cookies, ['sid=web', 'sid=web', 'sid=403', 'sid=403', 'sid=204'])
+	// После сбоя записи хранилище по-прежнему возвращает исходную сессию.
+	assert.deepEqual(cookies, ['sid=web', 'sid=web', 'sid=web', 'sid=web', 'sid=web'])
 })
 
-test('a late response from the same client does not roll back a newer session cookie', async t => {
+test('one client waits for the previous Set-Cookie before sending the next web request', async t => {
 	const delayed = Promise.withResolvers()
 	const cookies = []
 	const page = '<div id="loggedas"><a href="/rm/users/42">Test</a></div>'
@@ -529,13 +533,13 @@ test('a late response from the same client does not roll back a newer session co
 		return new Response(page, { headers: { 'set-cookie': 'sid=new; Path=/rm' } })
 	})
 
-	const slow = rm.comments.permissions(7)
+	const first = rm.comments.permissions(7)
+	const next = rm.comments.permissions(7)
 
+	delayed.resolve(new Response(page, { headers: { 'set-cookie': 'sid=rotated; Path=/rm' } }))
+	await Promise.all([first, next])
 	await rm.comments.permissions(7)
-	delayed.resolve(new Response(page, { headers: { 'set-cookie': 'sid=old; Path=/rm' } }))
-	await slow
-	await rm.comments.permissions(7)
-	assert.deepEqual(cookies, ['sid=web', 'sid=web', 'sid=new'])
+	assert.deepEqual(cookies, ['sid=web', 'sid=rotated', 'sid=new'])
 })
 
 for (const status of [200, 403]) {

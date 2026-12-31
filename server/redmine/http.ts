@@ -13,7 +13,7 @@ export class RedmineError extends Error {
 }
 
 /** Headers.set может включить значение в текст исключения. Проверяем секреты до передачи в Headers. */
-export function secretHeader(value: string) {
+export function secretHeader(value: unknown) {
 	if (typeof value !== 'string' || /[^\x20-\x7e]/.test(value)) {
 		throw new RedmineError(502, 'invalid_response')
 	}
@@ -67,15 +67,27 @@ export async function readText(response: Response) {
 	}
 }
 
-/** Заменяет ошибку разбора JSON, которая может содержать фрагмент ответа Redmine. */
-export async function readJson<T>(response: Response): Promise<T> {
+export function isRecord(value: unknown): value is Record<string, unknown> {
+	return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+/** У REST-ответов Redmine верхний уровень — объект. Тип каждого поля проверяем отдельно. */
+export async function readJson(response: Response) {
 	const text = await readText(response)
+	let data: unknown
 
 	try {
-		return JSON.parse(text)
+		data = JSON.parse(text)
 	} catch {
+		// Исключение JSON.parse может содержать фрагмент ответа Redmine.
 		throw new RedmineError(502, 'invalid_response')
 	}
+
+	if (!isRecord(data)) {
+		throw new RedmineError(502, 'invalid_response')
+	}
+
+	return data
 }
 
 /** Освобождает ненужный поток. Его обрыв после получения заголовков не меняет известный HTTP-статус. */
