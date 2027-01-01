@@ -23,33 +23,47 @@
 			<UiButton class="text-sm sm:min-h-11 sm:w-full" v-if="!issue" variant="secondary" icon="plus">Добавить комментарий</UiButton>
 		</div>
 
-		<p class="pt-4 text-secondary" v-if="!history.length">Нет комментариев.</p>
+		<div class="grid">
+			<UiHeightAnimation class="col-start-1 row-start-1">
+				<UiReveal>
+					<p class="pt-4 text-secondary" v-if="empty">Нет комментариев.</p>
+				</UiReveal>
+			</UiHeightAnimation>
 
-		<ol v-else>
-			<li class="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 py-5 sm:gap-y-3 sm:py-4" v-for="entry in history" :key="entry.id">
-				<UiAvatar class="row-span-2 size-9 self-start sm:row-span-1" :class="!issue && entry.author === 'Мария Соколова' ? 'bg-accent/25 text-link' : 'bg-info/20 text-info'" :name="entry.author" aria-hidden="true" />
+			<ol class="col-start-1 row-start-1 min-w-0" :aria-hidden="empty">
+				<li v-for="entry in history" :key="entry.id" :inert="entry.hidden">
+					<UiHeightAnimation>
+						<UiReveal>
+							<div class="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 py-5 sm:gap-y-3 sm:py-4" v-if="!entry.hidden">
+								<UiAvatar class="row-span-2 size-9 self-start sm:row-span-1" :class="!issue && entry.author === 'Мария Соколова' ? 'bg-accent/25 text-link' : 'bg-info/20 text-info'" :name="entry.author" aria-hidden="true" />
 
-				<div class="flex flex-wrap items-center gap-3 sm:block">
-					<strong class="font-semibold">{{ entry.author }}</strong>
-					<UiBadge class="text-xs text-warning sm:ml-2" v-if="entry.private">Приватный комментарий</UiBadge>
-					<span class="text-secondary sm:hidden" aria-hidden="true">·</span>
-					<span class="text-[13px] leading-5 text-secondary sm:block"><RelativeTime :value="entry.date" /></span>
-				</div>
+								<div class="flex flex-wrap items-center gap-3 sm:block">
+									<strong class="font-semibold">{{ entry.author }}</strong>
+									<UiBadge class="text-xs text-warning sm:ml-2" v-if="entry.private">Приватный комментарий</UiBadge>
+									<span class="text-secondary sm:hidden" aria-hidden="true">·</span>
+									<span class="text-[13px] leading-5 text-secondary sm:block"><RelativeTime :value="entry.date" /></span>
+								</div>
 
-				<div class="text-body sm:col-span-full">
-					<TasksTextile v-if="entry.message" :text="entry.message" />
+								<div class="text-body sm:col-span-full">
+									<TasksTextile v-if="entry.message" :text="entry.message" />
 
-					<template v-if="!hideChanges">
-						<div class="mt-3 flex flex-wrap items-center gap-3 rounded-(--ui-radius-base) bg-highlight px-4 py-3 text-sm leading-5 font-semibold inset-ring inset-ring-border sm:gap-2 xs:px-2" v-for="(change, index) in entry.changes" :key="index">
-							<span class="mr-10 font-normal text-secondary sm:mr-auto">{{ change.label }}</span>
-							<span class="max-w-full min-w-0 whitespace-pre-wrap">{{ change.from }}</span>
-							<Icon class="shrink-0" name="heroicons:arrow-right" size="16" aria-hidden="true" />
-							<span class="max-w-full min-w-0 whitespace-pre-wrap">{{ change.to }}</span>
-						</div>
-					</template>
-				</div>
-			</li>
-		</ol>
+									<UiReveal v-if="entry.changes.length">
+										<div v-if="!hideChanges">
+											<div class="mt-3 flex flex-wrap items-center gap-3 rounded-(--ui-radius-base) bg-highlight px-4 py-3 text-sm leading-5 font-semibold inset-ring inset-ring-border sm:gap-2 xs:px-2" v-for="(change, index) in entry.changes" :key="index">
+												<span class="mr-10 font-normal text-secondary sm:mr-auto">{{ change.label }}</span>
+												<span class="max-w-full min-w-0 whitespace-pre-wrap">{{ change.from }}</span>
+												<Icon class="shrink-0" name="heroicons:arrow-right" size="16" aria-hidden="true" />
+												<span class="max-w-full min-w-0 whitespace-pre-wrap">{{ change.to }}</span>
+											</div>
+										</div>
+									</UiReveal>
+								</div>
+							</div>
+						</UiReveal>
+					</UiHeightAnimation>
+				</li>
+			</ol>
+		</div>
 
 		<div class="flex justify-end border-t border-border pt-5 sm:pt-4" v-if="!issue">
 			<UiButton class="text-sm sm:min-h-11 sm:w-full" variant="secondary" icon="plus">Добавить комментарий</UiButton>
@@ -65,6 +79,7 @@ import { taskHistory } from '~/utils/taskHistory'
 const props = defineProps<{ issue?: IssueDetails }>()
 
 const { settings, change } = useHistorySettings()
+
 const hideChanges = computed(() => settings.value.hideChanges)
 
 const sortOptions = [
@@ -88,25 +103,26 @@ const demoHistory = [
 	{ author: 'Александр Иванов', date: '2026-12-21T11:05', message: 'В интеграции с порталом появились отказы авторизации после 15–20 минут работы.' }
 ]
 
-const visibleEntries = computed(() => {
+const entries = computed(() => {
 	const issue = props.issue
 
 	if (!issue) {
 		return demoHistory.map((item, id) => ({
-			...item, id, private: false, changes: item.change ? [{ label: 'Статус', ...item.change }] : []
+			...item, id, hidden: false, private: false, changes: item.change ? [{ label: 'Статус', ...item.change }] : []
 		}))
 	}
 
 	return taskHistory(issue, hideChanges.value)
 })
 
-const history = computed(() => sortOrder.value.id === 'newest' ? visibleEntries.value : [...visibleEntries.value].reverse())
+const empty = computed(() => entries.value.every(entry => entry.hidden))
+const history = computed(() => sortOrder.value.id === 'newest' ? entries.value : [...entries.value].reverse())
 
 </script>
 
 <style scoped>
 
-li + li {
+li:not([inert]) ~ li:not([inert]) {
 	background: linear-gradient(var(--color-border) 0 0) top right / calc(100% - 48px) 1px no-repeat;
 
 	@media (width <= 40rem) {

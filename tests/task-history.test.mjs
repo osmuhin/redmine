@@ -12,7 +12,7 @@ const issue = {
 }
 
 test('creation belongs to task parameters, even when the history is empty', () => {
-	assert.deepEqual(taskHistory(issue, true), [])
+	assert.deepEqual(taskHistory(issue, true).map(entry => entry.hidden), [true, true])
 	assert.deepEqual(taskHistory(issue, false).map(entry => entry.id), [2, 1])
 })
 
@@ -23,7 +23,7 @@ test('hiding changes preserves standalone comments and comments with edits', () 
 		issue.journals[1]
 	]
 
-	const entries = taskHistory({ ...issue, journals }, true)
+	const entries = taskHistory({ ...issue, journals }, true).filter(entry => !entry.hidden)
 
 	assert.deepEqual(entries.map(entry => entry.message), ['Комментарий', 'Передаю задачу'])
 	assert.equal(entries[1].private, true)
