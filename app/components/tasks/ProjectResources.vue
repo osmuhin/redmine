@@ -3,9 +3,9 @@
 		<div class="flex flex-wrap items-center justify-between gap-3">
 			<h2 class="text-xl leading-7 font-semibold sm:text-lg" id="resources-title">Ресурсы проекта</h2>
 
-			<div class="flex gap-2 sm:w-full" v-if="actions.length">
+			<div class="flex flex-wrap gap-2 sm:w-full" v-if="actions.length">
 				<UiButton
-					class="sm:min-h-11 sm:flex-1"
+					class="min-w-max sm:min-h-11 sm:flex-auto"
 					v-for="action in actions"
 					:key="action.label"
 					:href="action.href"
@@ -14,8 +14,7 @@
 					target="_blank"
 					rel="noopener noreferrer"
 				>
-					<img v-if="action.label === 'Figma'" src="~/assets/images/figma.svg" width="18" height="18" alt="" />
-					<img v-else src="~/assets/images/sugar.svg" width="18" height="18" alt="" />
+					<img :src="actionIcons[action.label]" width="18" height="18" alt="" />
 					{{ action.label }}
 					<Icon class="text-secondary" name="heroicons:arrow-up-right" size="14" aria-hidden="true" />
 				</UiButton>
@@ -61,14 +60,19 @@
 <script setup lang="ts">
 
 import { useToastManager } from 'reka-ui'
+import figma from '~/assets/images/figma.svg'
+import sugar from '~/assets/images/sugar.svg'
+import webCanape from '~/assets/images/web-canape.svg'
 import { clientTypeDot, projectResources } from '~/utils/projectResources'
 
 const props = defineProps<{ description: string }>()
 
 const toast = useToastManager()
 
+const actionIcons: Record<string, string> = { Figma: figma, Sugar: sugar, CanapeCRM: webCanape }
+
 const resources = computed(() => projectResources(props.description))
-const actions = computed(() => resources.value.filter(field => field.label === 'Figma' || field.label === 'Sugar'))
+const actions = computed(() => resources.value.filter(field => actionIcons[field.label]))
 const folder = computed(() => resources.value.find(field => field.label === 'Файловый сервер'))
 
 const fields = computed(() => resources.value

@@ -19,6 +19,7 @@ export const demoProjectResources = [
 	'CMS – 1С-Битрикс 25.0',
 	'"Макет в Figma":https://design.example.org/portal',
 	'"Sugar":https://crm.example.org/portal',
+	'"Проект в Canape CRM":https://canapecrm.example.org/projects/portal',
 	'Файловый сервер: /projects/portal',
 	'Тип выкладки: по гиту'
 ].join('\n')

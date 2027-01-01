@@ -57,7 +57,7 @@
 
 				<template v-else>
 					<div class="mb-5 flex flex-wrap gap-x-6 text-[15px] font-medium text-link sm:gap-x-4 sm:gap-y-1 sm:text-sm sm:leading-[22px]">
-						<UiClickable class="hover:underline" v-for="link in projectLinks" :key="link">{{ link }}</UiClickable>
+						<UiClickable class="hover:underline">Задача с оценкой #1827</UiClickable>
 					</div>
 
 					<TasksTextile class="mb-5" :text="demoProjectResources" />
@@ -232,8 +232,6 @@ function retry() {
 }
 
 useHead(() => ({ title: issue.value || demo.value ? `Задача #${id} — ${task.value.title}` : `Задача #${id}` }))
-
-const projectLinks = ['Проект в Canape CRM', 'Задача с оценкой #1827']
 
 </script>
 

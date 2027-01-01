@@ -13,6 +13,7 @@ const fields = [
 	{ label: 'CMS', name: /^(?:тип и версия )?(?:cms|цмс)/i, text: true },
 	{ label: 'Figma', name: /^(?:макет(?:ы)? (?:в )?)?(?:figma|фигма)/i },
 	{ label: 'Sugar', name: /^(?:доступы в )?sugar(?:crm)?/i },
+	{ label: 'CanapeCRM', name: /^(?:(?:проект в )?canape\s*crm|проект в crm)/i },
 	{ label: 'Файловый сервер', name: /^(?:файл(?:овый)?[ -]?сервер|папка на сервере)/i, text: true },
 	{ label: 'Тип выкладки', name: /^(?:(?:тип|особенности) выкладки|выкладка(?=\s+по\s))/i, text: true, format: deploymentMethod }
 ]
@@ -21,7 +22,13 @@ function deploymentMethod(value: string) {
 	return /^(?:выкладка\s+)?(?:по\s+)?(?:git|гит)у?$/i.test(value) ? 'по гиту' : value
 }
 
-/** Сохраняем путь и параметры ссылки, в сводке показываем только домен. */
+/** Под одной подписью в Redmine встречаются и карточки проектов, и сделки, и услуги. */
+function isCanapeProject(prefix: string, url: URL) {
+	if (!/canape/i.test(prefix) && !/^crm\.canapecrm\.ru\.?$/.test(url.hostname)) return false
+
+	return /^\/projects?\/[^/]+/.test(url.pathname)
+}
+
 function resourceLink(value: string) {
 	const match = find(value.replace(/\\+$/, ''), { defaultProtocol: 'https' })[0]
 
@@ -31,7 +38,7 @@ function resourceLink(value: string) {
 
 	if (!url || !['https:', 'http:'].includes(url.protocol) || url.username || url.password) return
 
-	return { value: url.host, href: url.href }
+	return url
 }
 
 /** Читаем подписанные строки и строки таблиц Textile в порядке полей сводки. */
@@ -41,7 +48,7 @@ export function projectResources(description: string): ProjectResource[] {
 	for (const source of description.split(/\r?\n/)) {
 		const line = source.replace(/&(?:#x20|#32|nbsp);/gi, ' ')
 			.replace(/^[\s|*#_."•-]+/, '').replace(/[\s|*]+$/, '')
-			.replace(/^h[1-6]\.\s+/i, '')
+			.replace(/^h[1-6]\.\s+[*_"]*/i, '')
 			.replace(/\[([^\]]+)\]\((https?:\/\/\S+)\)/i, (_, title, url, offset) => offset === 0 ? title + ': ' + url : url)
 
 		for (const { label, name, text, format } of fields) {
@@ -61,8 +68,13 @@ export function projectResources(description: string): ProjectResource[] {
 
 			const link = resourceLink(value)
 
-			if (link) result.set(label, { label, ...link })
-			else if (text && !value.includes('://')) result.set(label, { label, value: format?.(value) ?? value })
+			if (link) {
+				if (label === 'CanapeCRM' && !isCanapeProject(prefix, link)) continue
+
+				result.set(label, { label, value: link.host, href: link.href })
+			} else if (text && !value.includes('://')) {
+				result.set(label, { label, value: format?.(value) ?? value })
+			}
 		}
 	}
 

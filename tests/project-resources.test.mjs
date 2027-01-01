@@ -76,6 +76,45 @@ test('recognizes the project template and keeps full links and Windows paths', (
 	assert.equal(fields[2].value, 'Canape CMS 4')
 })
 
+test('extracts the CanapeCRM project link from headings, linked labels and tables', () => {
+	const href = 'https://crm.example.org/projects/42?tab=info#details'
+
+	for (const line of [
+		'h3. Проект в Canape CRM: ' + href,
+		'"Проект в CanapeCRM":' + href,
+		'[CanapeCRM](' + href + ')',
+		'|_. Canape CRM|' + href + '|'
+	]) {
+		assert.deepEqual(projectResources(line), [{ label: 'CanapeCRM', value: 'crm.example.org', href }])
+	}
+
+	assert.deepEqual(projectResources('h3. Проект в Canape CRM: \nCanapeCRM: javascript:alert(1)'), [])
+})
+
+test('recognizes CanapeCRM project cards with abbreviated labels and bold Textile headings', () => {
+	const href = 'https://crm.canapecrm.ru/project/42?tab=info#details'
+
+	for (const line of ['*Проект в CRM:* ' + href, 'h3. *Проект в Canape CRM:* ' + href]) {
+		assert.deepEqual(projectResources(line), [{ label: 'CanapeCRM', value: 'crm.canapecrm.ru', href }])
+	}
+})
+
+test('skips unrelated CRM records and keeps the first valid CanapeCRM project', () => {
+	const unrelated = [
+		'*Проект в CRM:* https://crm.example.org/project/1',
+		'h3. Проект в Canape CRM: https://crm.canapecrm.ru/deal/1',
+		'Проект в Canape CRM: https://crm.canapecrm.ru/client/2',
+		'*Проект в CRM:* https://crm.canapecrm.ru/service/3',
+		'h3. Проект в Canape CRM: https://crm.canapecrm.ru/work/4',
+		'CanapeCRM: https://crm.canapecrm.ru/deal/4/form/5'
+	]
+
+	const href = 'https://crm.canapecrm.ru/project/6'
+
+	assert.deepEqual(projectResources(unrelated.join('\n')), [])
+	assert.equal(projectResources([...unrelated, 'Проект в CRM: ' + href, 'CanapeCRM: https://crm.canapecrm.ru/project/7'].join('\n'))[0]?.href, href)
+})
+
 test('recognizes Git deployment headings and leaves other deployment methods unchanged', () => {
 	for (const text of ['h2. ВЫКЛАДКА по ГИТУ', '*Особенности выкладки:* GIT', 'Тип выкладки: по гиту']) {
 		assert.deepEqual(projectResources(text), [{ label: 'Тип выкладки', value: 'по гиту' }])
