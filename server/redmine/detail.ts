@@ -132,7 +132,7 @@ async function history(client: RedmineClient, issue: Detail): Promise<IssueJourn
 	const customFields = indexNames(issue.custom_fields ?? [])
 
 	/** Определяет подпись изменения по типу свойства и подготавливает прежнее и новое значения для карточки. */
-	function describe(change: Change) {
+	function describe(change: Change): IssueJournal['changes'][number] {
 		const field = String(change.name)
 		let label = attributes.get(field) ?? field
 
@@ -167,7 +167,13 @@ async function history(client: RedmineClient, issue: Detail): Promise<IssueJourn
 			return dictionaries.get(field)?.get(Number(value)) ?? (field.endsWith('_id') ? '#' + value : String(value))
 		}
 
-		return { label, from: format(change.old_value), to: format(change.new_value) }
+		const values = { label, from: format(change.old_value), to: format(change.new_value) }
+
+		if ((!change.property || change.property === 'attr') && (field === 'status_id' || field === 'assigned_to_id' || field === 'estimated_hours')) {
+			return { ...values, field }
+		}
+
+		return values
 	}
 
 	return journals.map(item => ({

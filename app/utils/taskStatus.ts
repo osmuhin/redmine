@@ -4,7 +4,10 @@ const colors = new Map([
 	['Новая', 'text-info'],
 	['На проверке', 'text-accent'],
 	['К выкладке', 'text-accent'],
-	['Отложена', 'text-warning']
+	['Отложена', 'text-warning'],
+	['Повторная', 'text-warning'],
+	['Закрыта', 'text-success'],
+	['Отклонена', 'text-danger']
 ])
 
 export function taskStatusColor(status: string) {

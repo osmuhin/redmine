@@ -15,6 +15,8 @@
 
 <script setup lang="ts">
 
+import { formatDuration } from '~/utils/formatDuration'
+
 const props = defineProps<{ date: string }>()
 
 const { data, status, error, refresh } = useFetch('/api/time-entries', {
@@ -24,10 +26,6 @@ const { data, status, error, refresh } = useFetch('/api/time-entries', {
 	retry: 0
 })
 
-const duration = computed(() => {
-	const minutes = data.value?.minutes ?? 0
-
-	return Math.floor(minutes / 60) + ':' + String(minutes % 60).padStart(2, '0')
-})
+const duration = computed(() => formatDuration(data.value?.minutes ?? 0))
 
 </script>

@@ -94,3 +94,20 @@ test('null rows do not hide valid observers, fields, attachments or links', asyn
 	assert.deepEqual(card.children.map(item => item.title), ['Задача #3'])
 	assert.deepEqual(card.related.map(item => item.id), [4])
 })
+
+test('history identifies decimal estimates independently of custom field labels', async t => {
+	const rm = client(t, {
+		custom_fields: [{ id: 4, name: 'Оценка', value: '5' }],
+		journals: [{ id: 1, details: [
+			{ property: 'attr', name: 'estimated_hours', old_value: '2.66667', new_value: '2.6833333333333336' },
+			{ property: 'cf', name: '4', old_value: '3', new_value: '5' }
+		] }]
+	})
+
+	const { journals } = await issueDetails(rm, 7)
+
+	assert.deepEqual(journals[0].changes, [
+		{ field: 'estimated_hours', label: 'Оценка', from: '2.66667', to: '2.6833333333333336' },
+		{ label: 'Оценка', from: '3', to: '5' }
+	])
+})

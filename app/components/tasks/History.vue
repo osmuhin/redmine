@@ -49,11 +49,14 @@
 
 									<UiReveal v-if="entry.changes.length">
 										<div v-if="!hideChanges">
-											<div class="mt-3 flex flex-wrap items-center gap-3 rounded-(--ui-radius-base) bg-highlight px-4 py-3 text-sm leading-5 font-semibold inset-ring inset-ring-border sm:gap-2 xs:px-2" v-for="(change, index) in entry.changes" :key="index">
-												<span class="mr-10 font-normal text-secondary sm:mr-auto">{{ change.label }}</span>
-												<span class="max-w-full min-w-0 whitespace-pre-wrap">{{ change.from }}</span>
-												<Icon class="shrink-0" name="heroicons:arrow-right" size="16" aria-hidden="true" />
-												<span class="max-w-full min-w-0 whitespace-pre-wrap">{{ change.to }}</span>
+											<div class="change-row mt-3 grid items-center gap-3 rounded-(--ui-radius-base) bg-highlight px-4 py-3 text-sm leading-5 font-semibold inset-ring inset-ring-border sm:gap-2 xs:px-2" v-for="(change, index) in entry.changes" :key="index">
+												<span class="font-normal text-secondary">{{ change.label }}</span>
+
+												<div class="flex min-w-0 flex-wrap items-center gap-2 sm:gap-1">
+													<TasksHistoryValue :field="change.field" :value="change.from" />
+													<Icon class="shrink-0" name="heroicons:arrow-right" size="16" aria-hidden="true" />
+													<TasksHistoryValue :field="change.field" :value="change.to" />
+												</div>
 											</div>
 										</div>
 									</UiReveal>
@@ -108,7 +111,7 @@ const entries = computed(() => {
 
 	if (!issue) {
 		return demoHistory.map((item, id) => ({
-			...item, id, hidden: false, private: false, changes: item.change ? [{ label: 'Статус', ...item.change }] : []
+			...item, id, hidden: false, private: false, changes: item.change ? [{ field: 'status_id' as const, label: 'Статус', ...item.change }] : []
 		}))
 	}
 
@@ -121,6 +124,15 @@ const history = computed(() => sortOrder.value.id === 'newest' ? entries.value :
 </script>
 
 <style scoped>
+
+.change-row {
+	grid-template-columns: clamp(7rem, 16%, 11rem) minmax(0, 1fr);
+	overflow-wrap: anywhere;
+
+	@media (width <= 40rem) {
+		grid-template-columns: min(30%, 7rem) minmax(0, 1fr);
+	}
+}
 
 li:not([inert]) ~ li:not([inert]) {
 	background: linear-gradient(var(--color-border) 0 0) top right / calc(100% - 48px) 1px no-repeat;

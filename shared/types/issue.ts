@@ -35,7 +35,7 @@ export interface IssueJournal {
 	date: string | null
 	private: boolean
 	notes: string
-	changes: { label: string; from: string; to: string }[]
+	changes: { field?: 'status_id' | 'assigned_to_id' | 'estimated_hours'; label: string; from: string; to: string }[]
 }
 
 export interface IssueDetails extends IssuePreview {
