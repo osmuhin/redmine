@@ -6,9 +6,19 @@
 				<p class="mt-1 text-sm leading-5 text-secondary md:hidden">Изменения и комментарии</p>
 			</div>
 
-			<UiSwitch class="ml-auto min-h-10 flex-row-reverse gap-3 rounded-(--ui-radius-base) bg-highlight px-3 text-sm text-body inset-ring inset-ring-border sm:text-[13px] xs:gap-1.5 xs:px-1.5 xs:text-xs" v-model="hideChanges">
+			<UiSwitch class="ml-auto min-h-10 flex-row-reverse gap-3 px-3 text-sm sm:w-full sm:justify-between sm:text-[13px] xs:gap-1.5 xs:px-1.5 xs:text-xs" :model-value="hideChanges" @update:model-value="change({ hideChanges: $event })">
 				Скрыть изменения
 			</UiSwitch>
+
+			<div class="">
+				<UiDropdown :items="sortOptions" align="end" @select="change({ sortOrder: $event.id })">
+					<UiButton class="text-sm" variant="secondary">
+						<span class="sr-only">Сортировка истории.</span>
+						{{ sortOrder.label }}
+						<Icon name="heroicons:chevron-down" size="16" aria-hidden="true" />
+					</UiButton>
+				</UiDropdown>
+			</div>
 
 			<UiButton class="text-sm sm:min-h-11 sm:w-full" v-if="!issue" variant="secondary" icon="plus">Добавить комментарий</UiButton>
 		</div>
@@ -50,10 +60,19 @@
 <script setup lang="ts">
 
 import type { IssueDetails } from '#shared/types/issue'
+import { taskHistory } from '~/utils/taskHistory'
 
 const props = defineProps<{ issue?: IssueDetails }>()
 
-const hideChanges = ref(false)
+const { settings, change } = useHistorySettings()
+const hideChanges = computed(() => settings.value.hideChanges)
+
+const sortOptions = [
+	{ id: 'newest', label: 'Сначала новые' },
+	{ id: 'oldest', label: 'Сначала старые' }
+] as const
+
+const sortOrder = computed(() => settings.value.sortOrder === 'newest' ? sortOptions[0] : sortOptions[1])
 
 const demoHistory = [
 	{
@@ -66,11 +85,10 @@ const demoHistory = [
 	{ author: 'Иван Петров', date: '2026-12-22T17:48', message: 'Проверил шлюз API. После обновления сессии запрос уходит со старым токеном. Изучаю обновление токена в middleware.' },
 	{ author: 'Мария Соколова', date: '2026-12-22T15:10', message: 'Сценарий повторяется в production и staging. Шаги воспроизведения добавила в описание.' },
 	{ author: 'Иван Петров', date: '2026-12-21T16:20', message: 'Нужен лог ответа 401 и время истечения токена. Без них не локализовать сбой.' },
-	{ author: 'Александр Иванов', date: '2026-12-21T11:05', message: 'В интеграции с порталом появились отказы авторизации после 15–20 минут работы.' },
-	{ author: 'Александр Иванов', date: '2026-12-21T09:16', message: 'Создал задачу' }
+	{ author: 'Александр Иванов', date: '2026-12-21T11:05', message: 'В интеграции с порталом появились отказы авторизации после 15–20 минут работы.' }
 ]
 
-const history = computed(() => {
+const visibleEntries = computed(() => {
 	const issue = props.issue
 
 	if (!issue) {
@@ -79,18 +97,10 @@ const history = computed(() => {
 		}))
 	}
 
-	const entries = issue.journals
-		.filter(item => item.notes.trim() || (!hideChanges.value && item.changes.length))
-		.map(item => ({ ...item, message: item.notes }))
-
-	if (!hideChanges.value) {
-		entries.push({
-			id: 0, author: issue.author, date: issue.createdOn, private: false, notes: '', message: 'Задача создана', changes: []
-		})
-	}
-
-	return entries
+	return taskHistory(issue, hideChanges.value)
 })
+
+const history = computed(() => sortOrder.value.id === 'newest' ? visibleEntries.value : [...visibleEntries.value].reverse())
 
 </script>
 

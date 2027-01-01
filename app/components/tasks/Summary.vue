@@ -54,6 +54,7 @@
 
 				<dd class="font-semibold">
 					<NuxtLink class="text-link hover:underline" v-if="field.to" :to="field.to">{{ field.value }}</NuxtLink>
+					<RelativeTime v-else-if="field.relative" :value="field.value ?? null" />
 					<template v-else>{{ field.value || '—' }}</template>
 				</dd>
 			</div>
@@ -77,6 +78,7 @@ const watchers = ['Мария Соколова', 'Иван Петров']
 
 const demoFields = [
 	{ label: 'Автор', value: task1842.author },
+	{ label: 'Дата создания', value: '2026-12-21T09:16', relative: true },
 	{ label: 'Приоритет', value: 'Высокий', class: 'text-warning' },
 	{ label: 'Категория', value: 'Авторизация', class: 'sm:order-1' },
 	{ label: 'Начало', value: '21 дек. 2026' },
@@ -87,7 +89,7 @@ const demoFields = [
 	{ label: 'Окружение', value: 'Production', class: 'sm:order-1' }
 ]
 
-type Field = { label: string; value?: string | null; class?: string; to?: string }
+type Field = { label: string; value?: string | null; class?: string; to?: string; relative?: boolean }
 
 const fields = computed<Field[]>(() => {
 	const issue = props.issue
@@ -98,6 +100,7 @@ const fields = computed<Field[]>(() => {
 
 	return [
 		{ label: 'Автор', value: issue.author },
+		{ label: 'Дата создания', value: issue.createdOn, relative: true },
 		{ label: 'Приоритет', value: issue.priority },
 		{ label: 'Категория', value: issue.category },
 		{ label: 'Начало', value: taskDate(issue.startDate) },

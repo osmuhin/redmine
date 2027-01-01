@@ -1,3 +1,4 @@
+import { readHistorySettings } from '#server/database/history'
 import { getAuthSession } from '#server/auth/http'
 import { yandexEnabled } from '#server/auth/yandex'
 
@@ -9,6 +10,7 @@ export default defineEventHandler(event => {
 
 	return {
 		user: session?.user ?? null,
+		history: session ? readHistorySettings(event.context.db, session.user.id) : undefined,
 		yandex: session && (session.linked || yandexEnabled()) ? { linked: session.linked, needsPassword: session.needsPassword } : undefined
 	}
 })
